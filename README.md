@@ -1,4 +1,4 @@
-# GrammarViz 3.0 (3.0.4 release, 2026)
+# GrammarViz 3.0 (3.0.5 release, 2026)
 
 [![build](https://github.com/GrammarViz2/grammarviz2_src/actions/workflows/maven.yml/badge.svg)](https://github.com/GrammarViz2/grammarviz2_src/actions/workflows/maven.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/net.seninp/grammarviz2)](https://central.sonatype.com/artifact/net.seninp/grammarviz2)
@@ -18,6 +18,19 @@ It is implemented in Java and is based on continuous signal discretization with 
 Cross-language checks for the shared SAX and GI layers (discord search, sliding-window SAX, RePair) live in [jmotif-conformance](https://github.com/jMotif/jmotif-conformance).
 
 GrammarViz 3.0 adds grammar-rule pruning and automated discretization-parameter selection: it samples the parameter space and keeps the setting whose pruned grammar is most concise under an MDL-style score — often close to optimal in practice.
+
+### What's new in the 3.0.5 release
+
+Maintenance release:
+
+- **Dependencies:** jmotif-sax 2.0.2, jmotif-gi 2.1.0 (Sequitur state is per-grammar, so
+  concurrent inferences are isolated) and the maintained `net.seninp:hierarchical-clustering`
+  2.0.0 fork, all from Maven Central.
+- **GUI:** the time series chart no longer crowds out the rule tables and log pane
+  (JFreeChart 1.5 default-size regression).
+- **CLI:** `RRASAMPLED` / `EXPERIMENT` now honor `--gi SEQUITUR`.
+
+Cross-language conformance (jmotif-conformance) passes unchanged against this code.
 
 ### What's new in the 3.0.4 release
 
@@ -149,8 +162,8 @@ $ mvn package -Psingle
 [INFO] Analyzed bundle 'GrammarViz2' with 25 classes
 [INFO]
 [INFO] --- maven-assembly-plugin:3.3.0:single (make-assembly) @ grammarviz2 ---
-[INFO] Building jar: target/grammarviz2-3.0.4.jar
-[INFO] Building jar: target/grammarviz2-3.0.4-jar-with-dependencies.jar
+[INFO] Building jar: target/grammarviz2-3.0.5.jar
+[INFO] Building jar: target/grammarviz2-3.0.5-jar-with-dependencies.jar
 [INFO] ------------------------------------------------------------------------
 [INFO] BUILD SUCCESS
 [INFO] ------------------------------------------------------------------------
@@ -159,7 +172,7 @@ $ mvn package -Psingle
 </pre>
 
 ## Running
-To run the GrammarViz 3.0 GUI use the `net.seninp.grammarviz.GrammarVizGUI` class, or run the self-contained `jar` from the command line: `$ java -Xmx4g -jar target/grammarviz2-3.0.4-jar-with-dependencies.jar` (here I have allocated a max of 4 GB of memory for GrammarViz).
+To run the GrammarViz 3.0 GUI use the `net.seninp.grammarviz.GrammarVizGUI` class, or run the self-contained `jar` from the command line: `$ java -Xmx4g -jar target/grammarviz2-3.0.5-jar-with-dependencies.jar` (here I have allocated a max of 4 GB of memory for GrammarViz).
 
 ## CLI interface
 By using CLI as discussed in [these tutorials](https://grammarviz2.github.io/grammarviz2_site/anomaly/experience-a2/), it is possible to save the inferred grammar, motifs, and discords.

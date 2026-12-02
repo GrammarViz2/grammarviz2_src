@@ -2,6 +2,11 @@ name: Publish package to the Maven Central Repository and GitHub Packages
 on:
   release:
     types: [created]
+
+# Read-only by default; publish_github raises packages: write for itself.
+permissions:
+  contents: read
+
 jobs:
 
   build:

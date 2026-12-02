@@ -1,0 +1,19 @@
+# Weekly dependency update PRs. Minor/patch bumps are grouped into one PR per
+# ecosystem; major bumps come as separate PRs so CI can judge each on its own.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      maven-minor-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]

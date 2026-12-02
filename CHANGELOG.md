@@ -5,6 +5,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [3.0.5] — 2026-12-02
+
 ### Fixed
 - **GUI: timeseries chart no longer starves the layout.** JFreeChart 1.5.x raised
   `ChartPanel`'s default preferred size from 680×420 to 1024×768, so after the 3.0.2
@@ -24,6 +26,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 - **CI:** removed the source-install of jmotif-sax/jmotif-gi from all workflows — the
   pom's pinned versions resolve from Central, so the source-built jars were never used
   (CI silently tested against different dependency code than local builds).
+- **CI/security:** workflows default to a read-only `GITHUB_TOKEN`; Maven Central
+  429/503 responses are retried; weekly Dependabot updates; `SECURITY.md` with private
+  vulnerability reporting; a repo-hygiene check keeps build output and IDE files out.
+
+### Removed
+- `data/anomaly_pruned.gpx` and `data/anomaly_pruned.csv` (a raw personal GPS track).
+  The *Daily commute* benchmark, `data/anomaly_pruned_hilbert_curve_4Sequitur.csv`, stays.
 
 ## [3.0.4] — 2026-07-22
 

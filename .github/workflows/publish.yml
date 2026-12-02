@@ -36,6 +36,10 @@ jobs:
           server-id: github
           cache: maven
       - name: Publish to GitHub Packages
-        run: mvn --batch-mode deploy
+        # The target is given explicitly so re-publishing an older tag works even if
+        # that tag's pom predates the GitHub Packages distributionManagement.
+        run: >-
+          mvn --batch-mode deploy
+          -DaltDeploymentRepository=github::https://maven.pkg.github.com/${{ github.repository }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

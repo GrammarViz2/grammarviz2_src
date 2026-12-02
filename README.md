@@ -106,20 +106,15 @@ It also implements the "**Rule Density Curve**" and "**Rare Rule Anomaly (RRA)**
 
 ## Building
 
-We use Maven and Java 21 to build an executable. Version **3.0.4** depends on
-**`jmotif-sax` 2.0.1** and **`jmotif-gi` 2.0.1**, which are not yet on Maven Central —
-install them from sibling checkouts first:
+We use Maven and Java 21 to build an executable. All dependencies, including
+**`jmotif-sax` 2.0.2**, **`jmotif-gi` 2.1.0** and **`net.seninp:hierarchical-clustering` 2.0.0**,
+resolve from Maven Central:
 
 <pre>
-$ git clone https://github.com/jMotif/SAX.git ../SAX
-$ git clone https://github.com/jMotif/GI.git ../GI
-$ mvn -f ../SAX/pom.xml install -P single -DskipTests
-$ mvn -f ../GI/pom.xml install -DskipTests
 $ mvn -Psingle package
 </pre>
 
-The GitHub Actions CI clones and installs SAX/GI before each build. Below is a full build
-trace on Java 21 after the local installs above:
+Below is a full build trace on Java 21:
 
 <pre>
 

@@ -16,8 +16,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   sampler hardcoded `GIAlgorithm.REPAIR`, silently ignoring `--gi SEQUITUR`.
 
 ### Changed
-- **Dependencies:** jmotif-sax and jmotif-gi bumped **2.0.1 → 2.0.2** (both on Maven
-  Central since 2026-07-26).
+- **Dependencies:** jmotif-sax bumped **2.0.1 → 2.0.2** and jmotif-gi **2.0.1 → 2.1.0**
+  (Sequitur state is per-grammar now; `MovieMaker` no longer calls the deprecated
+  `SAXRule.reset()`).
+- **Dependencies:** `com.apporiented:hierarchical-clustering` replaced by the maintained
+  drop-in fork **`net.seninp:hierarchical-clustering` 2.0.0** (same Java packages).
 - **CI:** removed the source-install of jmotif-sax/jmotif-gi from all workflows — the
   pom's pinned versions resolve from Central, so the source-built jars were never used
   (CI silently tested against different dependency code than local builds).

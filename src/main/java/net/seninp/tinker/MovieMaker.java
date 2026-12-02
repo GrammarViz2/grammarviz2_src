@@ -59,7 +59,6 @@ public class MovieMaker {
 
     // getting ready
     //
-    SAXRule.reset();
     SAXRule grammar = new SAXRule();
     String previousString = "";
 

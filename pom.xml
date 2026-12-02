@@ -58,9 +58,9 @@
       <version>2.4.0</version>
     </dependency>
     <dependency>
-      <groupId>com.apporiented</groupId>
+      <groupId>net.seninp</groupId>
       <artifactId>hierarchical-clustering</artifactId>
-      <version>1.2.0</version>
+      <version>2.0.0</version>
     </dependency>
     <dependency>
       <groupId>net.seninp</groupId>
@@ -71,6 +71,14 @@
       <groupId>net.seninp</groupId>
       <artifactId>jmotif-gi</artifactId>
       <version>2.0.2</version>
+      <!-- jmotif-gi 2.0.2 still depends on com.apporiented:hierarchical-clustering:1.1.0;
+           net.seninp:hierarchical-clustering 2.x ships the same packages, so keep only one. -->
+      <exclusions>
+        <exclusion>
+          <groupId>com.apporiented</groupId>
+          <artifactId>hierarchical-clustering</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
   </dependencies>
 

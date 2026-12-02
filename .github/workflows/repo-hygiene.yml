@@ -1,0 +1,30 @@
+name: repo-hygiene
+
+# Fails when build output, IDE files, OS junk or AI-agent artifacts get committed.
+# The rules live in .gitignore; this check makes them binding even for `git add -f`.
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: .gitignore present
+        run: test -f .gitignore || { echo "::error::.gitignore is missing"; exit 1; }
+
+      - name: No tracked files that .gitignore excludes
+        run: |
+          bad=$(git ls-files -ci --exclude-standard)
+          if [ -n "$bad" ]; then
+            echo "::error::These tracked files match .gitignore and must not be committed:"
+            echo "$bad"
+            echo "Fix: git rm -r --cached <path> && git commit"
+            exit 1
+          fi

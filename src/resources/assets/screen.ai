@@ -29,7 +29,7 @@
                <rdf:li rdf:parseType="Resource">
                   <stMfs:linkForm>EmbedByReference</stMfs:linkForm>
                   <stMfs:reference rdf:parseType="Resource">
-                     <stRef:filePath>C:\Users\psenin\Downloads\screen.png</stRef:filePath>
+                     <stRef:filePath>                          screen.png</stRef:filePath>
                   </stMfs:reference>
                </rdf:li>
             </rdf:Seq>

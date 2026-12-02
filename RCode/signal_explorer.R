@@ -1,6 +1,6 @@
 require("R.matlab")
-alarms<-readMat("/home/psenin/Téléchargements/chan_1min.mat")
-signals<-readMat("/home/psenin/Téléchargements/alm_sig_1min.mat")
+alarms<-readMat("chan_1min.mat")
+signals<-readMat("alm_sig_1min.mat")
 str(signals)
 str(alarms)
 str(signals)

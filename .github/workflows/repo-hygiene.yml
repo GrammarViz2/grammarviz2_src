@@ -14,7 +14,7 @@ jobs:
   hygiene:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: .gitignore present
         run: test -f .gitignore || { echo "::error::.gitignore is missing"; exit 1; }

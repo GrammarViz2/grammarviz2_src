@@ -5,6 +5,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **GUI: progress while guessing parameters.** While the parameter guesser samples the
+  window/PAA/alphabet grid, a progress bar next to the **Stop!** button counts grid points
+  (`done / total`), and the chart shows a wait cursor. Both clear when the guess finishes,
+  fails or is stopped.
+
 ## [3.0.5] — 2026-12-02
 
 ### Fixed

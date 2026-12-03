@@ -2,6 +2,7 @@ package net.seninp.grammarviz.view;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics2D;
@@ -33,6 +34,7 @@ import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JProgressBar;
 import javax.swing.SwingUtilities;
 import javax.swing.border.TitledBorder;
 import org.jfree.chart.ChartFactory;
@@ -188,6 +190,9 @@ public class GrammarvizChartPanel extends JPanel
   };
 
   private JButton setOperationalButton;
+
+  /** Shown next to the Guess/Stop button while the parameter grid is being sampled. */
+  private JProgressBar guessProgressBar;
 
   private ArrayList<ActionListener> listeners = new ArrayList<ActionListener>();
 
@@ -921,6 +926,53 @@ public class GrammarvizChartPanel extends JPanel
     });
   }
 
+  /**
+   * Called from the sampler thread after each grid point; updates the progress bar on the EDT.
+   *
+   * @param sessionId the guess session the sampler belongs to (stale sessions are ignored).
+   * @param done grid points processed so far.
+   * @param total grid points in the whole scan.
+   */
+  void reportSamplingProgress(long sessionId, int done, int total) {
+    SwingUtilities.invokeLater(() -> {
+      if (sessionId != guessSessionId.get() || guessPhase != GuessPhase.SAMPLING
+          || null == guessProgressBar || total <= 0) {
+        return;
+      }
+      guessProgressBar.setIndeterminate(false);
+      guessProgressBar.setMaximum(total);
+      guessProgressBar.setValue(done);
+      guessProgressBar.setString(done + " / " + total);
+    });
+  }
+
+  private void showSamplingBusy() {
+    if (null != guessProgressBar) {
+      if (guessProgressBar.getMaximum() <= 0 || guessProgressBar.getValue() == 0) {
+        guessProgressBar.setIndeterminate(true);
+        guessProgressBar.setString("Guessing...");
+      }
+      guessProgressBar.setVisible(true);
+      guessProgressBar.getParent().revalidate();
+    }
+    if (null != chartPanel) {
+      chartPanel.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+    }
+  }
+
+  private void hideSamplingBusy() {
+    if (null != guessProgressBar) {
+      guessProgressBar.setVisible(false);
+      guessProgressBar.setIndeterminate(false);
+      guessProgressBar.setValue(0);
+      guessProgressBar.setMaximum(0);
+      guessProgressBar.getParent().revalidate();
+    }
+    if (null != chartPanel) {
+      chartPanel.setCursor(Cursor.getDefaultCursor());
+    }
+  }
+
   void finishGuessSessionTerminal(String terminalEvent) {
     // idempotent: once a session has been finalized (phase back to IDLE) any later/duplicate
     // terminal event for it is a no-op, so a session can never be torn down twice
@@ -933,6 +985,7 @@ public class GrammarvizChartPanel extends JPanel
       setOperationalButton.removeActionListener(guessStopListener);
       setOperationalButton.setText("Guess");
     }
+    hideSamplingBusy();
 
     if (SELECTION_CANCELLED.equalsIgnoreCase(terminalEvent)
         || SAMPLING_FAILED.equalsIgnoreCase(terminalEvent)) {
@@ -1147,6 +1200,7 @@ public class GrammarvizChartPanel extends JPanel
             setOperationalButton.setText("Stop!");
             setOperationalButton.removeActionListener(guessStopListener);
             setOperationalButton.addActionListener(guessStopListener);
+            showSamplingBusy();
             setOperationalButton.revalidate();
             setOperationalButton.repaint();
           });
@@ -1245,6 +1299,13 @@ public class GrammarvizChartPanel extends JPanel
     catch (Exception e) {
       LOGGER.error("error while saving the chart as PNG", e);
     }
+  }
+
+  /**
+   * @param progressBar the bar shown while the guesser samples the parameter grid.
+   */
+  public void setGuessProgressBar(JProgressBar progressBar) {
+    this.guessProgressBar = progressBar;
   }
 
   public void setOperationalButton(JButton guessParametersButton) {

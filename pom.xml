@@ -50,7 +50,7 @@
     <dependency>
       <groupId>com.miglayout</groupId>
       <artifactId>miglayout-swing</artifactId>
-      <version>5.2</version>
+      <version>11.5.2</version>
     </dependency>
     <dependency>
       <groupId>net.sf.supercsv</groupId>

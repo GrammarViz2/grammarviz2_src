@@ -176,7 +176,8 @@ public class GrammarVizView implements GrammarVizListener, ActionListener {
   // search for the SAME chart and (b) let the newest search own the cursor/button restore
   private transient GrammarVizChartData anomalyWorkerChartData;
 
-  private boolean isTimeSeriesLoaded = false;
+  // written from model-update callbacks and from the EDT action handler, read on the EDT
+  private volatile boolean isTimeSeriesLoaded = false;
 
   private final AtomicBoolean workflowBusy = new AtomicBoolean(false);
 

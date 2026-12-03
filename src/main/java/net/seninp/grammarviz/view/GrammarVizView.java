@@ -21,6 +21,7 @@ import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JProgressBar;
 import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
@@ -127,6 +128,7 @@ public class GrammarVizView implements GrammarVizListener, ActionListener {
   private JTextField SAXpaaSizeField;
   private JTextField SAXalphabetSizeField;
   private JButton guessParametersButton; // the guess dialog trigger
+  private JProgressBar guessProgressBar; // shown while the guesser samples the grid
 
   // SAX numerosity reduction dialog group
   //
@@ -482,6 +484,13 @@ public class GrammarVizView implements GrammarVizListener, ActionListener {
     guessParametersButton.addActionListener(this);
     saxParametersPane.add(guessParametersButton, "");
 
+    guessProgressBar = new JProgressBar();
+    guessProgressBar.setStringPainted(true);
+    guessProgressBar.setMaximum(0);
+    guessProgressBar.setToolTipText("Parameter grid points sampled so far; press Stop! to keep the best so far");
+    guessProgressBar.setVisible(false);
+    saxParametersPane.add(guessProgressBar, "w 130!, hidemode 3");
+
     // numerosity reduction pane
     //
     numerosityReductionPane = new JPanel();
@@ -544,6 +553,7 @@ public class GrammarVizView implements GrammarVizListener, ActionListener {
     // needed to be able to stop guessing...
     //
     dataChartPane.setOperationalButton(this.guessParametersButton);
+    dataChartPane.setGuessProgressBar(this.guessProgressBar);
   }
 
   /**

@@ -87,4 +87,29 @@ public class TestParamsSamplerGrid {
       assertTrue("only in-range alphabets survive", p.getAlphabet() >= 2 && p.getAlphabet() <= 20);
     }
   }
+
+  @Test
+  public void progressCountsEveryGridPointIncludingSkipped() throws Exception {
+    // window {6}, paa 4..8 (7,8 > window are not grid points), alphabet 19..22 (21,22 throw
+    // and are skipped): 3 paa x 4 alphabets = 12 points; progress must report 1..12 of 12
+    int[] boundaries = new int[] { 6, 6, 1, 4, 8, 1, 19, 22, 1 };
+    assertEquals(12, GrammarvizParamsSampler.countGridPoints(boundaries, 6));
+    final ArrayList<int[]> calls = new ArrayList<int[]>();
+    ArrayList<SampledPoint> res = new ArrayList<SampledPoint>();
+    GrammarvizParamsSampler.sampleGrid(new RulePruner(ts), boundaries, 6, GIAlgorithm.SEQUITUR,
+        NumerosityReductionStrategy.EXACT, 0.01, res, (done, total) -> calls.add(new int[] { done, total }));
+    assertEquals(12, calls.size());
+    for (int k = 0; k < calls.size(); k++) {
+      assertEquals(k + 1, calls.get(k)[0]);
+      assertEquals(12, calls.get(k)[1]);
+    }
+    assertEquals(6, res.size());
+  }
+
+  @Test
+  public void gridCountMatchesSampledPointsOnMultiStepGrid() throws Exception {
+    int[] boundaries = new int[] { 100, 120, 20, 4, 5, 1, 3, 4, 1 };
+    assertEquals(8, GrammarvizParamsSampler.countGridPoints(boundaries, 120));
+    assertEquals(0, GrammarvizParamsSampler.countGridPoints(boundaries, 10));
+  }
 }

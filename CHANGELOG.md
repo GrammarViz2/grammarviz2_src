@@ -5,6 +5,23 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- **RRA with RePair never exited.** `GrammarVizAnomaly -alg RRA -g REPAIR` (and `RRAPRUNED`)
+  printed its discords and then hung: the parallel SAX pool's threads are not daemons and were
+  never shut down. Every `ParallelSAXImplementation` is now shut down after use. The GUI no
+  longer leaks two pool threads on every RePair run.
+- **`-o` accepts an absolute prefix.** The output prefix was always appended to the working
+  directory, so an absolute path failed with `FileNotFoundException`. A relative prefix still
+  resolves against the working directory.
+- **`--help` and the bare commands.** `GrammarVizAnomaly -h` threw an exception instead of
+  printing the usage text. `TS2SequiturGrammar` printed its usage text and then threw a
+  `NullPointerException`, with no arguments and with `-h`. Both now print the usage and exit.
+- **Release content:** `density_curve.txt` (1.6 MB, written by the GUI while testing #71) was
+  committed to the repository root and shipped in the 3.0.6 source. It is removed.
+
+### Changed
+- The GUI's grammar option reads "RePair", the spelling used across the stack (was "Re-Pair").
+
 ## [3.0.6] — 2026-12-03
 
 ### Added

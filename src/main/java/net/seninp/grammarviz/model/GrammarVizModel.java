@@ -262,8 +262,14 @@ public class GrammarVizModel {
         else {
 
           ParallelSAXImplementation ps = new ParallelSAXImplementation();
-          SAXRecords parallelRes = ps.process(ts, 2, windowSize, paaSize, alphabetSize,
-              numerosityReductionStrategy, normalizationThreshold);
+          SAXRecords parallelRes;
+          try {
+            parallelRes = ps.process(ts, 2, windowSize, paaSize, alphabetSize,
+                numerosityReductionStrategy, normalizationThreshold);
+          }
+          finally {
+            ps.shutdown(); // its pool threads are not daemons
+          }
 
           RePairGrammar rePairGrammar = RePairFactory.buildGrammar(parallelRes);
 

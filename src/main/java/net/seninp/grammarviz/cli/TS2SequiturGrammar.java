@@ -30,33 +30,51 @@ public class TS2SequiturGrammar {
   private static ParallelSAXImplementation psax = new ParallelSAXImplementation();
 
   public static void main(String[] args) throws Exception {
-    parseArgs(args);
-
-    double[] series = readTimeSeries();
-    SAXRecords saxData = discretize(series);
-    String str = saxData.getSAXString(" ");
-    GrammarRules rules = inferGrammarRules(series, saxData, str);
-
-    if (TS2GrammarParameters.PRUNE_RULES) {
-      consoleLogger.info("Pruning rules ...");
-      rules = RulePrunerFactory.performPruning(series, rules);
+    if (!parseArgs(args)) {
+      return;
     }
+    try {
+      double[] series = readTimeSeries();
+      SAXRecords saxData = discretize(series);
+      String str = saxData.getSAXString(" ");
+      GrammarRules rules = inferGrammarRules(series, saxData, str);
 
-    consoleLogger.info("Producing the output ...");
-    new RulesWriter(TS2GrammarParameters.OUT_FILE).write(rules);
+      if (TS2GrammarParameters.PRUNE_RULES) {
+        consoleLogger.info("Pruning rules ...");
+        rules = RulePrunerFactory.performPruning(series, rules);
+      }
+
+      consoleLogger.info("Producing the output ...");
+      new RulesWriter(TS2GrammarParameters.OUT_FILE).write(rules);
+    }
+    finally {
+      // the parallel SAX pool threads are not daemons and would keep the JVM alive
+      psax.shutdown();
+    }
   }
 
-  private static void parseArgs(String[] args) {
+  /**
+   * Parses the command line.
+   *
+   * @param args the command-line arguments.
+   * @return true to run the conversion; false when only the usage text was printed (no
+   *     arguments, or --help).
+   */
+  static boolean parseArgs(String[] args) {
     TS2GrammarParameters params = new TS2GrammarParameters();
     JCommander jct = new JCommander(params);
 
     if (0 == args.length) {
       jct.usage();
+      return false;
     }
-    else {
-      jct.parse(args);
-      logParams();
+    jct.parse(args);
+    if (params.help) {
+      jct.usage();
+      return false;
     }
+    logParams();
+    return true;
   }
 
   private static void logParams() {

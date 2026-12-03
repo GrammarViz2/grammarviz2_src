@@ -64,8 +64,14 @@ public class PaperDiscordFinder {
       //
 
       ParallelSAXImplementation ps = new ParallelSAXImplementation();
-      SAXRecords parallelRes = ps.process(ts, 2, WIN, PAA, ALP, NumerosityReductionStrategy.NONE,
-          0.01);
+      SAXRecords parallelRes;
+      try {
+        parallelRes = ps.process(ts, 2, WIN, PAA, ALP, NumerosityReductionStrategy.NONE,
+            0.01);
+      }
+      finally {
+        ps.shutdown(); // its pool threads are not daemons
+      }
       RePairGrammar rePairGrammar = RePairFactory.buildGrammar(parallelRes);
       rePairGrammar.expandRules();
       rePairGrammar.buildIntervals(parallelRes, ts, WIN);

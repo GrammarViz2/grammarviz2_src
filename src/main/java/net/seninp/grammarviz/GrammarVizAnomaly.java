@@ -79,6 +79,10 @@ public class GrammarVizAnomaly {
     else {
       
       jct.parse(args);
+      if (params.help) {
+        jct.usage();
+        return;
+      }
       // get params printed
       //
       StringBuffer sb = new StringBuffer(1024);
@@ -548,8 +552,15 @@ public class GrammarVizAnomaly {
     }
     else {
       ParallelSAXImplementation ps = new ParallelSAXImplementation();
-      SAXRecords parallelRes = ps.process(ts, 2, windowSize, paaSize, alphabetSize, saxNRStrategy,
-          normalizationThreshold);
+      SAXRecords parallelRes;
+      try {
+        parallelRes = ps.process(ts, 2, windowSize, paaSize, alphabetSize, saxNRStrategy,
+            normalizationThreshold);
+      }
+      finally {
+        // the pool threads are not daemons and would keep the JVM alive after main returns
+        ps.shutdown();
+      }
       RePairGrammar rePairGrammar = RePairFactory.buildGrammar(parallelRes);
       rePairGrammar.expandRules();
       rePairGrammar.buildIntervals(parallelRes, ts, windowSize);
@@ -594,9 +605,8 @@ public class GrammarVizAnomaly {
 
       // write the coverage array
       //
-      String currentPath = new File(".").getCanonicalPath();
       BufferedWriter bw = new BufferedWriter( // NOPMD - CloseResource; file frozen pending prior uncommitted fix
-          new FileWriter(new File(currentPath + File.separator + outputPrefix + "_coverage.txt")));
+          new FileWriter(new File(outputPrefix + "_coverage.txt")));
       for (int i : coverageArray) {
         bw.write(i + "\n");
       }
@@ -646,7 +656,7 @@ public class GrammarVizAnomaly {
       }
 
       bw = new BufferedWriter(
-          new FileWriter(new File(currentPath + File.separator + outputPrefix + "_distances.txt")));
+          new FileWriter(new File(outputPrefix + "_distances.txt")));
       for (int i = 0; i < distances.length; i++) {
         bw.write(i + "," + distances[i] + "," + widths[i] + "\n");
       }
@@ -688,8 +698,15 @@ public class GrammarVizAnomaly {
     }
     else {
       ParallelSAXImplementation ps = new ParallelSAXImplementation();
-      SAXRecords parallelRes = ps.process(ts, 2, windowSize, paaSize, alphabetSize, saxNRStrategy,
-          normalizationThreshold);
+      SAXRecords parallelRes;
+      try {
+        parallelRes = ps.process(ts, 2, windowSize, paaSize, alphabetSize, saxNRStrategy,
+            normalizationThreshold);
+      }
+      finally {
+        // the pool threads are not daemons and would keep the JVM alive after main returns
+        ps.shutdown();
+      }
       RePairGrammar rePairGrammar = RePairFactory.buildGrammar(parallelRes);
       rePairGrammar.expandRules();
       rePairGrammar.buildIntervals(parallelRes, ts, windowSize);
@@ -728,9 +745,8 @@ public class GrammarVizAnomaly {
 
       // write the coverage array
       //
-      String currentPath = new File(".").getCanonicalPath();
       BufferedWriter bw = new BufferedWriter( // NOPMD - CloseResource; file frozen pending prior uncommitted fix
-          new FileWriter(new File(currentPath + File.separator + outputPrefix + "_coverage.txt")));
+          new FileWriter(new File(outputPrefix + "_coverage.txt")));
       for (int i : coverageArray) {
         bw.write(i + "\n");
       }
@@ -780,7 +796,7 @@ public class GrammarVizAnomaly {
       }
 
       bw = new BufferedWriter(
-          new FileWriter(new File(currentPath + File.separator + outputPrefix + "_distances.txt")));
+          new FileWriter(new File(outputPrefix + "_distances.txt")));
       for (int i = 0; i < distances.length; i++) {
         bw.write(i + "," + distances[i] + "," + widths[i] + "\n");
       }

@@ -16,9 +16,15 @@ jobs:
   build:
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         java: [ 21, 25 ]
+        exclude:
+          # macOS runners are scarce on the Free plan (5 concurrent jobs per account) and
+          # GitHub-hosted macOS often fails to start a job; one JDK on macOS is enough.
+          - os: macos-latest
+            java: 25
     env:
       OS: ${{ matrix.os }}
 

@@ -9,6 +9,20 @@ GrammarViz 3.0 source repository. This code is released under [GPL v.2.0](https:
 
 > For the detailed software description, please visit our [demo site](https://grammarviz2.github.io/grammarviz2_site).
 
+### Install
+
+From Maven Central (also on [GitHub Packages](https://github.com/GrammarViz2/grammarviz2_src/packages)):
+
+```xml
+<dependency>
+  <groupId>net.seninp</groupId>
+  <artifactId>grammarviz2</artifactId>
+  <version>3.0.5</version>
+</dependency>
+```
+
+Gradle: `implementation("net.seninp:grammarviz2:3.0.5")`
+
 ## In a nutshell
 GrammarViz 3.0 is a software for *time series exploratory analysis* with GUI and CLI interfaces. The GUI enables interactive time series exploration workflow that allows for variable length recurrent and anomalous patterns discovery from time series [4]:
 ![GrammarViz 3.0 screen](https://raw.githubusercontent.com/GrammarViz2/grammarviz2_src/master/src/resources/assets/screen.png)

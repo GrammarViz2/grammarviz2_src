@@ -5,6 +5,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [3.0.6] — 2026-12-03
+
 ### Added
 - **GUI: progress while guessing parameters.** While the parameter guesser samples the
   window/PAA/alphabet grid, a progress bar next to the **Stop!** button counts grid points
@@ -15,6 +17,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   cover the selected interval, and keeps the one that prunes to the fewest rules while meeting
   the cover threshold. The popup ties this to MDL and Kolmogorov (algorithmic) complexity, then
   lists the next steps. It replaces the old one-line warning.
+- **RRA span-cache budget:** `--span_cache_mb` on `GrammarVizAnomaly` and
+  `RRAImplementation.series2RRAAnomalies(..., Random, spanCacheMb)` cap the cache's memory
+  (default 256 MiB, `0` disables it). The cache grows only to what the search needs; when the
+  cap is reached, new spans are computed on every call. Results are identical for every
+  setting. The README lists search times for several budgets.
 
 ### Performance
 - **RRA: each span is z-normalized once.** One RRA search compares the same grammar spans
@@ -25,12 +32,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   dutch_power (`w=100, p=4, a=4`, RePair; 6.5 s → 3.0 s on dutch_power). ecg0606 is too
   short to gain (0.08 s → 0.14 s).
 
-### Added
-- **RRA span-cache budget:** `--span_cache_mb` on `GrammarVizAnomaly` and
-  `RRAImplementation.series2RRAAnomalies(..., Random, spanCacheMb)` cap the cache's memory
-  (default 256 MiB, `0` disables it). The cache grows only to what the search needs; when the
-  cap is reached, new spans are computed on every call. Results are identical for every
-  setting. The README lists search times for several budgets.
+### Changed
+- **Dependencies:** jmotif-sax 2.0.3 (HOT-SAX and brute-force discord search consider the last
+  window; HOT-SAX is about 3× faster with identical results), MigLayout 11.5.2 (was 5.2), and
+  minor and patch updates of the Maven plugins and libraries.
+- **Build:** the code passes PMD 7.17 ahead of the plugin bump.
 
 ## [3.0.5] — 2026-12-02
 

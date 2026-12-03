@@ -17,8 +17,8 @@ tutorials.
 
 ## Install
 
-The self-contained jar, `grammarviz2-3.0.5-jar-with-dependencies.jar`, is attached to the
-[3.0.5 release](https://github.com/GrammarViz2/grammarviz2_src/releases/tag/v3.0.5). To use
+The self-contained jar, `grammarviz2-3.0.6-jar-with-dependencies.jar`, is attached to the
+[3.0.6 release](https://github.com/GrammarViz2/grammarviz2_src/releases/tag/v3.0.6). To use
 GrammarViz as a library, add it from Maven Central (also on
 [GitHub Packages](https://github.com/GrammarViz2/grammarviz2_src/packages)):
 
@@ -26,11 +26,11 @@ GrammarViz as a library, add it from Maven Central (also on
 <dependency>
   <groupId>net.seninp</groupId>
   <artifactId>grammarviz2</artifactId>
-  <version>3.0.5</version>
+  <version>3.0.6</version>
 </dependency>
 ```
 
-Gradle: `implementation("net.seninp:grammarviz2:3.0.5")`
+Gradle: `implementation("net.seninp:grammarviz2:3.0.6")`
 
 ## In a nutshell
 
@@ -76,7 +76,7 @@ compares the two in more detail.
 
 ## Building
 
-GrammarViz builds with Maven and Java 21. All dependencies, including `jmotif-sax` 2.0.2,
+GrammarViz builds with Maven and Java 21. All dependencies, including `jmotif-sax` 2.0.3,
 `jmotif-gi` 2.1.0, and `net.seninp:hierarchical-clustering` 2.0.0, resolve from Maven
 Central. The `single` profile also builds the self-contained jar:
 
@@ -85,10 +85,10 @@ $ mvn -Psingle package
 ...
 [INFO] Results:
 [INFO]
-[INFO] Tests run: 62, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 66, Failures: 0, Errors: 0, Skipped: 0
 ...
 [INFO] --- maven-assembly-plugin:3.8.0:single (make-assembly) @ grammarviz2 ---
-[INFO] Building jar: target/grammarviz2-3.0.5-jar-with-dependencies.jar
+[INFO] Building jar: target/grammarviz2-3.0.6-jar-with-dependencies.jar
 [INFO] ------------------------------------------------------------------------
 [INFO] BUILD SUCCESS
 [INFO] ------------------------------------------------------------------------
@@ -100,7 +100,7 @@ The jar starts the GUI (main class `net.seninp.grammarviz.GrammarVizGUI`). This 
 allows it up to 4 GB of memory:
 
 ```text
-$ java -Xmx4g -jar target/grammarviz2-3.0.5-jar-with-dependencies.jar
+$ java -Xmx4g -jar target/grammarviz2-3.0.6-jar-with-dependencies.jar
 ```
 
 ## Command line interface
@@ -115,7 +115,7 @@ Select the grammar inference algorithm with `-g SEQUITUR` (the default) or `-g R
 the bundled ECG 0606 series, RRA finds the known anomaly at position 430:
 
 ```text
-$ java -cp target/grammarviz2-3.0.5-jar-with-dependencies.jar net.seninp.grammarviz.GrammarVizAnomaly \
+$ java -cp target/grammarviz2-3.0.6-jar-with-dependencies.jar net.seninp.grammarviz.GrammarVizAnomaly \
     -alg RRA -i data/ecg0606_1.csv -w 100 -p 5 -a 5 --strategy NONE
 ...
 discord #0 "pos,calls,len,rule 430 14887 101 68", at 430 distance to closest neighbor: 0.06262134977716174, ...
@@ -152,7 +152,7 @@ file, with the start positions and lengths of the subsequences behind every rule
 writes the pruned grammar instead:
 
 ```text
-$ java -cp target/grammarviz2-3.0.5-jar-with-dependencies.jar net.seninp.grammarviz.cli.TS2SequiturGrammar \
+$ java -cp target/grammarviz2-3.0.6-jar-with-dependencies.jar net.seninp.grammarviz.cli.TS2SequiturGrammar \
     -d data/ecg0606_1.csv -o ecg_grammar.txt -w 100 -p 8 -a 4 --strategy EXACT
 $ grep -A8 '^/// R7$' ecg_grammar.txt
 /// R7
@@ -180,14 +180,16 @@ search) are checked against the R and Python implementations in
 
 ## What's new
 
-3.0.5 (2026-12-02) is a maintenance release:
+3.0.6 (2026-12-03):
 
-- **Dependencies:** jmotif-sax 2.0.2, jmotif-gi 2.1.0 (Sequitur state is per grammar, so
-  concurrent inferences are isolated), and the maintained `net.seninp:hierarchical-clustering`
-  2.0.0 fork, all from Maven Central.
-- **GUI:** the time series chart no longer crowds out the rule tables and the log pane
-  (a JFreeChart 1.5 default-size regression).
-- **CLI:** `RRASAMPLED` and `EXPERIMENT` now honor `--gi SEQUITUR`.
+- **GUI:** while **Guess** samples the parameter grid, a progress bar counts grid points and
+  the chart shows a wait cursor. A popup explains what the guesser minimizes (the pruned
+  grammar's rule count, an MDL-style stand-in for Kolmogorov complexity).
+- **RRA:** each grammar span is z-normalized once per search, so the search is 2.1–2.5×
+  faster on longer series with identical results. `--span_cache_mb` caps the cache's memory
+  (see [Command line interface](#command-line-interface)).
+- **Dependencies:** jmotif-sax 2.0.3 (last-window discord fix, about 3× faster HOT-SAX) and
+  MigLayout 11.5.2.
 
 [CHANGELOG.md](CHANGELOG.md) lists every release since 3.0.0.
 

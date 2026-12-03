@@ -16,6 +16,14 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   the cover threshold. The popup ties this to MDL and Kolmogorov (algorithmic) complexity, then
   lists the next steps. It replaces the old one-line warning.
 
+### Performance
+- **RRA: each span is z-normalized once.** One RRA search compares the same grammar spans
+  many times, and every comparison copied both spans, PAA-reduced the longer one and
+  z-normalized both. `RRAImplementation` now caches each span per compared length for the
+  whole search. The arithmetic is unchanged, so discords, NN distances and distance-call
+  counts are bit-identical; the search is 1.5--1.9× faster on stdb_308, mitdbx_108 and
+  dutch_power (`w=100, p=4, a=4`, RePair; 7.5 s → 4.2 s on dutch_power).
+
 ## [3.0.5] — 2026-12-02
 
 ### Fixed

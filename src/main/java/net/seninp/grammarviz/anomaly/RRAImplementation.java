@@ -29,10 +29,6 @@ public class RRAImplementation {
 
   private static TSProcessor tp = new TSProcessor();
 
-  /** Reusable buffers for {@link #normalizedDistance} (one set per worker thread). */
-  private static final ThreadLocal<DistanceScratch> DISTANCE_SCRATCH =
-      ThreadLocal.withInitial(DistanceScratch::new);
-
   // static block - we instantiate the logger
   //
   private static final Logger LOGGER = LoggerFactory.getLogger(RRAImplementation.class);
@@ -88,6 +84,9 @@ public class RRAImplementation {
     HashSet<Integer> registry = new HashSet<Integer>(
         discordCollectionSize * intervals.get(0).getLength() * 2);
 
+    // z-normalized spans, shared by every discord of this search
+    SpanCache spanCache = new SpanCache(series, zNormThreshold);
+
     // we conduct the search until the number of discords is less than desired
     //
     while (discords.getSize() < discordCollectionSize) {
@@ -97,7 +96,7 @@ public class RRAImplementation {
 
       long start = System.currentTimeMillis();
       DiscordRecord bestDiscord = findBestDiscordForIntervals(series, intervals, registry,
-          zNormThreshold, rnd);
+          zNormThreshold, rnd, spanCache);
       long end = System.currentTimeMillis();
 
       // if the discord is null, or has a duplicate elsewhere (zero NN distance), stop
@@ -172,6 +171,13 @@ public class RRAImplementation {
   public static DiscordRecord findBestDiscordForIntervals(double[] series,
       ArrayList<RuleInterval> globalIntervals, HashSet<Integer> registry, double zNormThreshold,
       Random rnd) throws Exception {
+    return findBestDiscordForIntervals(series, globalIntervals, registry, zNormThreshold, rnd,
+        new SpanCache(series, zNormThreshold));
+  }
+
+  private static DiscordRecord findBestDiscordForIntervals(double[] series,
+      ArrayList<RuleInterval> globalIntervals, HashSet<Integer> registry, double zNormThreshold,
+      Random rnd, SpanCache spanCache) throws Exception {
 
     // prepare the visits array, note that there can't be more points to visit that in a SAX index
     int intervalCount = globalIntervals.size();
@@ -273,7 +279,7 @@ public class RRAImplementation {
 
         // double[] occurrenceSubsequence = extractSubsequence(series, nextOccurrence);
 
-        double dist = normalizedDistance(series, currentEntry, nextOccurrence, zNormThreshold);
+        double dist = normalizedDistance(spanCache, currentEntry, nextOccurrence);
         distanceCalls++;
 
         // keep track of best so far distance
@@ -332,7 +338,7 @@ public class RRAImplementation {
 
           // double[] randomSubsequence = extractSubsequence(series, randomInterval);
 
-          double dist = normalizedDistance(series, currentEntry, randomInterval, zNormThreshold);
+          double dist = normalizedDistance(spanCache, currentEntry, randomInterval);
           distanceCalls++;
 
           // early abandoning of the search:
@@ -387,110 +393,85 @@ public class RRAImplementation {
   }
 
   /**
-   * Computes the normalized distance. The whole idea is that rules map to subsequences of different
-   * length.
-   * 
-   * @param series
-   * @param reference
-   * @param candidate
-   * @param zNormThreshold
-   * @return
-   * @throws Exception
+   * Computes the normalized distance between two rule intervals, which may differ in length: the
+   * longer span is PAA-reduced to the shorter length, both are z-normalized (or compared raw when
+   * either is nearly flat), and the Euclidean distance is divided by the compared length.
+   *
+   * @param spans the span cache of this search (holds the series and the z-norm threshold).
+   * @param reference the reference interval.
+   * @param candidate the candidate interval.
+   * @return the normalized distance.
+   * @throws Exception if PAA fails.
    */
-  private static double normalizedDistance(double[] series, RuleInterval reference,
-      RuleInterval candidate, double zNormThreshold) throws Exception {
+  private static double normalizedDistance(SpanCache spans, RuleInterval reference,
+      RuleInterval candidate) throws Exception {
 
     if (reference.getLength() < GrammarVizAnomaly.MIN_ANOMALY_CANDIDATE_LENGTH
         || candidate.getLength() < GrammarVizAnomaly.MIN_ANOMALY_CANDIDATE_LENGTH) {
       return Double.MAX_VALUE;
     }
 
-    DistanceScratch scratch = DISTANCE_SCRATCH.get();
-    scratch.loadRef(series, reference.getStart(), reference.getEnd());
-    scratch.loadCand(series, candidate.getStart(), candidate.getEnd());
-    double divisor = scratch.refLen;
+    int refLen = reference.getEnd() - reference.getStart();
+    int candLen = candidate.getEnd() - candidate.getStart();
+    // the longer span is PAA-reduced to the shorter length
+    int len = Math.min(refLen, candLen);
 
-    // if the reference is the longest, we shrink it down with PAA
-    //
-    if (scratch.refLen > scratch.candLen) {
-      scratch.shrinkRefTo(scratch.candLen);
-      divisor = scratch.candLen;
-    }
-    // if the candidate is longest, we shrink it with PAA too
-    //
-    else if (scratch.candLen > scratch.refLen) {
-      scratch.shrinkCandTo(scratch.refLen);
-    }
+    Span ref = spans.get(reference.getStart(), reference.getEnd(), len);
+    Span cand = spans.get(candidate.getStart(), candidate.getEnd(), len);
 
     // z-norm below threshold returns all zeros and makes unrelated segments look identical
-    if (stDev(scratch.ref, scratch.refLen) < zNormThreshold
-        || stDev(scratch.cand, scratch.candLen) < zNormThreshold) {
-      return euclideanDistance(scratch.ref, scratch.cand, scratch.refLen) / divisor;
+    if (ref.z == null || cand.z == null) {
+      return euclideanDistance(ref.values, cand.values, len) / len;
     }
-
-    scratch.znormRef(zNormThreshold);
-    scratch.znormCand(zNormThreshold);
-    return euclideanDistance(scratch.zRef, scratch.zCand, scratch.refLen) / divisor;
-
+    return euclideanDistance(ref.z, cand.z, len) / len;
   }
 
   /**
-   * Thread-local scratch for RRA distance: window extraction, PAA shrink, and z-norm.
+   * A span of the series compared at a given length: its values (PAA-reduced when the length is
+   * shorter than the span) and their z-normalization, or {@code null} when the standard deviation
+   * is below the threshold.
    */
-  private static final class DistanceScratch {
-    double[] ref = new double[0];
-    double[] cand = new double[0];
-    double[] zRef = new double[0];
-    double[] zCand = new double[0];
-    int refLen;
-    int candLen;
+  private record Span(double[] values, double[] z) {
+  }
 
-    void loadRef(double[] series, int start, int end) {
-      refLen = end - start;
-      if (ref.length != refLen) {
-        ref = new double[refLen];
-      }
-      System.arraycopy(series, start, ref, 0, refLen);
+  /** Cache key: span start, span end, and the length it is compared at. */
+  private record SpanKey(int start, int end, int len) {
+  }
+
+  /**
+   * The spans of one RRA search, each computed once. RRA compares the same grammar spans many
+   * times (each (span, length) pair recurs tens of times on the test series), and the PAA and
+   * z-normalization dominated the distance cost. The arithmetic is the same as computing them on
+   * every call, so the distances are bit-identical.
+   */
+  private static final class SpanCache {
+    private final double[] series;
+    private final double threshold;
+    private final HashMap<SpanKey, Span> spans = new HashMap<SpanKey, Span>();
+
+    SpanCache(double[] series, double threshold) {
+      this.series = series;
+      this.threshold = threshold;
     }
 
-    void loadCand(double[] series, int start, int end) {
-      candLen = end - start;
-      if (cand.length != candLen) {
-        cand = new double[candLen];
+    Span get(int start, int end, int len) throws Exception {
+      SpanKey key = new SpanKey(start, end, len);
+      Span span = spans.get(key);
+      if (null == span) {
+        double[] values = Arrays.copyOfRange(series, start, end);
+        if (len < values.length) {
+          values = tp.paa(values, len);
+        }
+        // same test as before the cache: a NaN deviation takes the z-norm branch
+        double[] z = null;
+        if (!(stDev(values, len) < threshold)) {
+          z = new double[len];
+          znormInto(values, len, threshold, z);
+        }
+        span = new Span(values, z);
+        spans.put(key, span);
       }
-      System.arraycopy(series, start, cand, 0, candLen);
-    }
-
-    void shrinkRefTo(int paaSize) throws Exception {
-      double[] paa = tp.paa(ref, paaSize);
-      if (ref.length != paaSize) {
-        ref = new double[paaSize];
-      }
-      System.arraycopy(paa, 0, ref, 0, paaSize);
-      refLen = paaSize;
-    }
-
-    void shrinkCandTo(int paaSize) throws Exception {
-      double[] paa = tp.paa(cand, paaSize);
-      if (cand.length != paaSize) {
-        cand = new double[paaSize];
-      }
-      System.arraycopy(paa, 0, cand, 0, paaSize);
-      candLen = paaSize;
-    }
-
-    void znormRef(double threshold) {
-      if (zRef.length != refLen) {
-        zRef = new double[refLen];
-      }
-      znormInto(ref, refLen, threshold, zRef);
-    }
-
-    void znormCand(double threshold) {
-      if (zCand.length != candLen) {
-        zCand = new double[candLen];
-      }
-      znormInto(cand, candLen, threshold, zCand);
+      return span;
     }
   }
 

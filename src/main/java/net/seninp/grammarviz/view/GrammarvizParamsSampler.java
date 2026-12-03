@@ -31,6 +31,12 @@ public class GrammarvizParamsSampler implements Callable<String> {
     this.sessionId = sessionId;
   }
 
+  /** Receives grid progress from the sampling loop (called on the sampler thread). */
+  @FunctionalInterface
+  interface ProgressListener {
+    void onProgress(int done, int total);
+  }
+
   public void cancel() {
     // selection cancel is handled by the chart panel; sampling stop uses cancelActiveSampling()
   }
@@ -59,12 +65,15 @@ public class GrammarvizParamsSampler implements Callable<String> {
     //
 
     int winLimit = Math.min(context.samplingEnd - context.samplingStart, boundaries[1]);
+    final int total = countGridPoints(boundaries, winLimit);
+    this.parent.reportSamplingProgress(sessionId, 0, total);
 
     // run the grid; success XOR failure always fires an event so the UI never hangs
     //
     try {
       sampleGrid(rp, boundaries, winLimit, context.giAlgorithm, context.nrStrategy,
-          context.normalizationThreshold, res);
+          context.normalizationThreshold, res,
+          (done, all) -> this.parent.reportSamplingProgress(sessionId, done, all));
       return finishSampling(res, false);
     }
     catch (InterruptedException e) {
@@ -99,6 +108,21 @@ public class GrammarvizParamsSampler implements Callable<String> {
   static void sampleGrid(RulePruner rp, int[] boundaries, int winLimit, GIAlgorithm giAlgorithm,
       NumerosityReductionStrategy nrStrategy, double normThreshold, ArrayList<SampledPoint> res)
       throws InterruptedException {
+    sampleGrid(rp, boundaries, winLimit, giAlgorithm, nrStrategy, normThreshold, res, null);
+  }
+
+  /**
+   * Same as {@link #sampleGrid(RulePruner, int[], int, GIAlgorithm, NumerosityReductionStrategy,
+   * double, ArrayList)}, reporting progress after every grid point (sampled or skipped).
+   *
+   * @param progress receives {@code (done, total)} after each point; may be {@code null}.
+   */
+  static void sampleGrid(RulePruner rp, int[] boundaries, int winLimit, GIAlgorithm giAlgorithm,
+      NumerosityReductionStrategy nrStrategy, double normThreshold, ArrayList<SampledPoint> res,
+      ProgressListener progress) throws InterruptedException {
+
+    final int total = (null == progress) ? 0 : countGridPoints(boundaries, winLimit);
+    int done = 0;
 
     // inclusive MAX bounds (<=) so the user's typed MAX is actually evaluated
     for (int windowSize = boundaries[0]; windowSize <= winLimit; windowSize += boundaries[2]) {
@@ -129,15 +153,43 @@ public class GrammarvizParamsSampler implements Callable<String> {
             // whole grid -- skip it and keep sampling the rest
             LOGGER.warn("skipping point [w=" + windowSize + ", p=" + paaSize + ", a=" + alphabetSize
                 + "]: " + e.getMessage());
-            continue;
+            p = null;
           }
 
           if (null != p) {
             res.add(p);
           }
+          done++;
+          if (null != progress) {
+            progress.onProgress(done, total);
+          }
         }
       }
     }
+  }
+
+  /**
+   * Counts the (window, PAA, alphabet) triples {@link #sampleGrid} visits: the same inclusive
+   * bounds and PAA&gt;window skip, so progress reaches exactly 100%.
+   *
+   * @param boundaries the 9-element grid (see {@link #sampleGrid}).
+   * @param winLimit the effective window upper bound.
+   * @return the number of grid points.
+   */
+  static int countGridPoints(int[] boundaries, int winLimit) {
+    int alphabets = 0;
+    for (int a = boundaries[6]; a <= boundaries[7]; a += boundaries[8]) {
+      alphabets++;
+    }
+    int count = 0;
+    for (int w = boundaries[0]; w <= winLimit; w += boundaries[2]) {
+      for (int paa = boundaries[3]; paa <= boundaries[4]; paa += boundaries[5]) {
+        if (paa <= w) {
+          count += alphabets;
+        }
+      }
+    }
+    return count;
   }
 
   /**

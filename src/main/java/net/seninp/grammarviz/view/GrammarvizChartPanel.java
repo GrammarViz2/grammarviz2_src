@@ -2,6 +2,7 @@ package net.seninp.grammarviz.view;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics2D;
@@ -33,6 +34,7 @@ import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JProgressBar;
 import javax.swing.SwingUtilities;
 import javax.swing.border.TitledBorder;
 import org.jfree.chart.ChartFactory;
@@ -97,6 +99,27 @@ public class GrammarvizChartPanel extends JPanel
   private static final String LABEL_SAVING_CHART = " Data display: saving chart ";
 
   private static final String LABEL_SELECT_INTERVAL = " Select the timeseries interval for guessing ";
+
+  /** Shown when Guess is pressed: what the guesser does and what the user does next. */
+  static final String GUESS_HELP_HTML = "<html><body style='width: 400px'>"
+      + "<b>How Guess works</b><br>"
+      + "GrammarViz tries every window / PAA / alphabet combination in the ranges you set next. "
+      + "For each one it discretizes the interval you select, builds a grammar, and prunes it "
+      + "down to the rules needed to cover that interval. It keeps the combination whose grammar "
+      + "prunes to the <b>fewest rules</b> (the most compact description of the signal) while "
+      + "still covering at least the <i>minimal rule cover threshold</i> of the interval."
+      + "<br><br>This is the minimum description length (MDL) principle: a compact grammar is a "
+      + "computable approximation of the signal's <b>Kolmogorov (algorithmic) complexity</b>, "
+      + "which itself cannot be computed exactly. Parameters that minimize it capture the "
+      + "signal's structure rather than its noise."
+      + "<br><br><b>Next</b>"
+      + "<ol style='margin-left: 18px'>"
+      + "<li>Drag the mouse from left to right over the chart to select the sampling interval, "
+      + "preferably normal signal without anomalies.</li>"
+      + "<li>Adjust the ranges and the cover threshold, then press OK.</li>"
+      + "<li>Progress is shown next to the <b>Stop!</b> button; Stop! keeps the best "
+      + "parameters found so far.</li>"
+      + "</ol></body></html>";
 
   public static final String SELECTION_CANCELLED = "interval_selection_cancelled";
 
@@ -188,6 +211,9 @@ public class GrammarvizChartPanel extends JPanel
   };
 
   private JButton setOperationalButton;
+
+  /** Shown next to the Guess/Stop button while the parameter grid is being sampled. */
+  private JProgressBar guessProgressBar;
 
   private ArrayList<ActionListener> listeners = new ArrayList<ActionListener>();
 
@@ -921,6 +947,53 @@ public class GrammarvizChartPanel extends JPanel
     });
   }
 
+  /**
+   * Called from the sampler thread after each grid point; updates the progress bar on the EDT.
+   *
+   * @param sessionId the guess session the sampler belongs to (stale sessions are ignored).
+   * @param done grid points processed so far.
+   * @param total grid points in the whole scan.
+   */
+  void reportSamplingProgress(long sessionId, int done, int total) {
+    SwingUtilities.invokeLater(() -> {
+      if (sessionId != guessSessionId.get() || guessPhase != GuessPhase.SAMPLING
+          || null == guessProgressBar || total <= 0) {
+        return;
+      }
+      guessProgressBar.setIndeterminate(false);
+      guessProgressBar.setMaximum(total);
+      guessProgressBar.setValue(done);
+      guessProgressBar.setString(done + " / " + total);
+    });
+  }
+
+  private void showSamplingBusy() {
+    if (null != guessProgressBar) {
+      if (guessProgressBar.getMaximum() <= 0 || guessProgressBar.getValue() == 0) {
+        guessProgressBar.setIndeterminate(true);
+        guessProgressBar.setString("Guessing...");
+      }
+      guessProgressBar.setVisible(true);
+      guessProgressBar.getParent().revalidate();
+    }
+    if (null != chartPanel) {
+      chartPanel.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+    }
+  }
+
+  private void hideSamplingBusy() {
+    if (null != guessProgressBar) {
+      guessProgressBar.setVisible(false);
+      guessProgressBar.setIndeterminate(false);
+      guessProgressBar.setValue(0);
+      guessProgressBar.setMaximum(0);
+      guessProgressBar.getParent().revalidate();
+    }
+    if (null != chartPanel) {
+      chartPanel.setCursor(Cursor.getDefaultCursor());
+    }
+  }
+
   void finishGuessSessionTerminal(String terminalEvent) {
     // idempotent: once a session has been finalized (phase back to IDLE) any later/duplicate
     // terminal event for it is a no-op, so a session can never be torn down twice
@@ -933,6 +1006,7 @@ public class GrammarvizChartPanel extends JPanel
       setOperationalButton.removeActionListener(guessStopListener);
       setOperationalButton.setText("Guess");
     }
+    hideSamplingBusy();
 
     if (SELECTION_CANCELLED.equalsIgnoreCase(terminalEvent)
         || SAMPLING_FAILED.equalsIgnoreCase(terminalEvent)) {
@@ -1040,10 +1114,8 @@ public class GrammarvizChartPanel extends JPanel
       chartPanel.setRangeZoomable(false);
       chartPanel.setDomainZoomable(false);
 
-      JOptionPane.showMessageDialog(this,
-          "Select the sampling range (preferrably the normal signal)\n"
-              + "by dragging the mouse pointer from left to right.",
-          null, JOptionPane.WARNING_MESSAGE);
+      JOptionPane.showMessageDialog(this, GUESS_HELP_HTML, "Guess SAX parameters",
+          JOptionPane.INFORMATION_MESSAGE);
 
       attachMouseMarker();
 
@@ -1147,6 +1219,7 @@ public class GrammarvizChartPanel extends JPanel
             setOperationalButton.setText("Stop!");
             setOperationalButton.removeActionListener(guessStopListener);
             setOperationalButton.addActionListener(guessStopListener);
+            showSamplingBusy();
             setOperationalButton.revalidate();
             setOperationalButton.repaint();
           });
@@ -1245,6 +1318,13 @@ public class GrammarvizChartPanel extends JPanel
     catch (Exception e) {
       LOGGER.error("error while saving the chart as PNG", e);
     }
+  }
+
+  /**
+   * @param progressBar the bar shown while the guesser samples the parameter grid.
+   */
+  public void setGuessProgressBar(JProgressBar progressBar) {
+    this.guessProgressBar = progressBar;
   }
 
   public void setOperationalButton(JButton guessParametersButton) {

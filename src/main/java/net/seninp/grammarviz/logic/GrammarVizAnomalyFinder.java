@@ -1,7 +1,6 @@
 package net.seninp.grammarviz.logic;
 
 import java.util.ArrayList;
-import java.util.Date;
 import net.seninp.gi.logic.RuleInterval;
 import net.seninp.grammarviz.GrammarVizAnomaly;
 import net.seninp.grammarviz.anomaly.RRAImplementation;
@@ -63,7 +62,7 @@ public class GrammarVizAnomalyFinder implements Runnable {
   @Override
   public void run() {
 
-    Date start = new Date();
+    long start = System.currentTimeMillis();
 
     log("walking through the grammar rules...");
     ArrayList<RuleInterval> intervals;
@@ -115,8 +114,8 @@ public class GrammarVizAnomalyFinder implements Runnable {
       this.chartData.discords = new DiscordRecords();
     }
 
-    Date end = new Date();
-    log("discords found in " + SAXProcessor.timeToString(start.getTime(), end.getTime()));
+    long end = System.currentTimeMillis();
+    log("discords found in " + SAXProcessor.timeToString(start, end));
   }
 
   private void log(String message) {

@@ -1,17 +1,26 @@
-# GrammarViz 3.0 (3.0.5 release, 2026)
+# GrammarViz — grammar-based time series pattern discovery
 
 [![build](https://github.com/GrammarViz2/grammarviz2_src/actions/workflows/maven.yml/badge.svg)](https://github.com/GrammarViz2/grammarviz2_src/actions/workflows/maven.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/net.seninp/grammarviz2)](https://central.sonatype.com/artifact/net.seninp/grammarviz2)
 [![coverage](https://codecov.io/github/GrammarViz2/grammarviz2_src/graph/badge.svg?branch=master)](https://codecov.io/github/GrammarViz2/grammarviz2_src?branch=master)
-[![License](https://img.shields.io/github/license/GrammarViz2/grammarviz2_src)](https://www.gnu.org/licenses/gpl-2.0.html)
+[![License](https://img.shields.io/github/license/GrammarViz2/grammarviz2_src)](LICENSE.txt)
 
-GrammarViz 3.0 source repository. This code is released under [GPL v.2.0](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html).
+GrammarViz is a Java application, with a GUI and a command line interface, for exploring
+time series. It discretizes the series with SAX, infers a grammar from the resulting words
+with Sequitur or RePair, and uses the grammar rules to find recurrent patterns (motifs) and
+anomalies (discords) of variable length. It is released under
+[GPL v2.0](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html). The
+[project site](https://grammarviz2.github.io/grammarviz2_site/) has the full description and
+tutorials.
 
-> For the detailed software description, please visit our [demo site](https://grammarviz2.github.io/grammarviz2_site).
+**Also in:** Java ([SAX](https://github.com/jMotif/SAX)) · R ([jmotif](https://cran.r-project.org/package=jmotif)) · Python ([saxpy](https://pypi.org/project/saxpy/)) — related: [GI](https://github.com/jMotif/GI), [SAX-VSM](https://github.com/jMotif/sax-vsm_classic), [conformance tests](https://github.com/jMotif/jmotif-conformance)
 
-### Install
+## Install
 
-From Maven Central (also on [GitHub Packages](https://github.com/GrammarViz2/grammarviz2_src/packages)):
+The self-contained jar, `grammarviz2-3.0.5-jar-with-dependencies.jar`, is attached to the
+[3.0.5 release](https://github.com/GrammarViz2/grammarviz2_src/releases/tag/v3.0.5). To use
+GrammarViz as a library, add it from Maven Central (also on
+[GitHub Packages](https://github.com/GrammarViz2/grammarviz2_src/packages)):
 
 ```xml
 <dependency>
@@ -24,80 +33,24 @@ From Maven Central (also on [GitHub Packages](https://github.com/GrammarViz2/gra
 Gradle: `implementation("net.seninp:grammarviz2:3.0.5")`
 
 ## In a nutshell
-GrammarViz 3.0 is a software for *time series exploratory analysis* with GUI and CLI interfaces. The GUI enables interactive time series exploration workflow that allows for variable length recurrent and anomalous patterns discovery from time series [4]:
+
+GrammarViz is a tool for *exploratory time series analysis*. Its GUI supports an
+interactive workflow for finding recurrent and anomalous patterns of variable length [4]:
+
 ![GrammarViz 3.0 screen](https://raw.githubusercontent.com/GrammarViz2/grammarviz2_src/master/src/resources/assets/screen.png)
 
-It is implemented in Java and is based on continuous signal discretization with [SAX](https://github.com/jMotif/SAX), Grammatical Inference with [Sequitur](https://github.com/jMotif/GI) and [Re-Pair](https://github.com/jMotif/GI), and [algorithmic (Kolmogorov) complexity](https://en.wikipedia.org/wiki/Kolmogorov_complexity).
+The method combines continuous signal discretization with [SAX](https://github.com/jMotif/SAX) [1],
+grammatical inference with [Sequitur](https://github.com/jMotif/GI) [2] and
+[RePair](https://github.com/jMotif/GI) [3], and
+[algorithmic (Kolmogorov) complexity](https://en.wikipedia.org/wiki/Kolmogorov_complexity).
+GrammarViz 3.0 added grammar-rule pruning and automated selection of the discretization
+parameters: it samples the parameter space and keeps the setting whose pruned grammar is the
+most concise under an MDL-style score.
 
-Cross-language checks for the shared SAX and GI layers (discord search, sliding-window SAX, RePair) live in [jmotif-conformance](https://github.com/jMotif/jmotif-conformance).
-
-GrammarViz 3.0 adds grammar-rule pruning and automated discretization-parameter selection: it samples the parameter space and keeps the setting whose pruned grammar is most concise under an MDL-style score — often close to optimal in practice.
-
-### What's new in the 3.0.5 release
-
-Maintenance release:
-
-- **Dependencies:** jmotif-sax 2.0.2, jmotif-gi 2.1.0 (Sequitur state is per-grammar, so
-  concurrent inferences are isolated) and the maintained `net.seninp:hierarchical-clustering`
-  2.0.0 fork, all from Maven Central.
-- **GUI:** the time series chart no longer crowds out the rule tables and log pane
-  (JFreeChart 1.5 default-size regression).
-- **CLI:** `RRASAMPLED` / `EXPERIMENT` now honor `--gi SEQUITUR`.
-
-Cross-language conformance (jmotif-conformance) passes unchanged against this code.
-
-### What's new in the 3.0.4 release
-
-Memory and allocation lean-down for long series and deep grammars:
-
-- RRA search reuses thread-local distance buffers and a precomputed rule-occurrence index.
-- GUI clears chart/log state on reload to avoid retaining large series in memory.
-
-### What's new in the 3.0.2 release
-
-GUI modernization and concurrency hardening since 3.0.1:
-
-* **Dependencies:** dropped abandoned SwingX; upgraded JFreeChart **1.0.19 → 1.5.6**.
-* **MVC:** replaced deprecated `Observable`/`Observer` with a typed listener +
-  thread-safe message board; UI updates centralized on the EDT.
-* **Anomaly search** runs on a `SwingWorker` — the GUI stays responsive while RRA runs.
-* **Workflow concurrency:** load, discretize, prune, and cluster run off the EDT with
-  a single-flight latch; the parameter guesser is single-flight and terminable.
-* **Fixes:** chart-aware anomaly guards, histogram empty-grammar guard, rule-density
-  write off the EDT, save-chart after histogram, PMD + SpotBugs quality gate.
-
-See [CHANGELOG.md](CHANGELOG.md) for the full list.
-
-### What's new in the 3.0.1 release
-
-Maintenance release: bumps the jMotif stack to **2.0.1** (`jmotif-sax`, `jmotif-gi`), aligns
-SLF4J/Logback/JaCoCo with the rest of the family, and installs SAX/GI from source in CI
-until `jmotif-sax` 2.0.1 is on Maven Central. No application behavior changes.
-
-### What's new in the 3.0.0 release
-
-This release modernizes the build and fixes a cluster of long-standing defects in the
-automated parameter-selection ("Guess parameters") workflow. Highlights:
-
-* **Builds on Java 21** against the aligned [jMotif](https://github.com/jMotif) 2.0.0 libraries
-  (`jmotif-sax` and `jmotif-gi` 2.0.0); CI runs on Java 21 and 25.
-* **The parameter guesser now honors your input.** Previously the window/PAA/alphabet ranges,
-  step sizes, and minimal-cover threshold typed into the guesser dialog were silently
-  discarded, and the inclusive maximum of each range was never actually evaluated -- both are
-  fixed, with input validation on the dialog.
-* **Coverage-aware selection.** The guesser now picks the most concise parameter set whose
-  pruned grammar meets your minimal rule-cover threshold, instead of ignoring coverage; if
-  none qualify it falls back gracefully and tells you so.
-* **No more silent hangs.** A degenerate range or sampling error used to leave the UI stuck
-  on "Stop!" indefinitely; it now reports the problem and resets.
-* **RePair is the default** grammar-induction algorithm (selectable in Options, alongside
-  Sequitur).
-* First unit-test coverage for the grammar reductor and the parameter selector (26 tests).
-
-See [CHANGELOG.md](CHANGELOG.md) for the full list, including behavior changes for existing
-users.
-
-It also implements the "**Rule Density Curve**" and "**Rare Rule Anomaly (RRA)**" algorithms for time series anomaly discovery [5], that significantly outperform HOT-SAX algorithm for time series discord discovery, which is current state of the art. In the table below, the algorithms performance is measured in the amount of calls to the distance function (less is better). The last column shows the RRA performance improvement over HOT-SAX:
+GrammarViz also implements the **Rule Density Curve** and **Rare Rule Anomaly (RRA)**
+algorithms for time series anomaly discovery [5]. On the benchmark series below, RRA needs
+far fewer calls to the distance function than HOT-SAX. The table counts those calls (fewer
+is better); the last column shows the reduction RRA achieves over HOT-SAX:
 
 | Dataset and SAX parameters         | Dataset size    | Brute Force          | HOT-SAX     | RRA        | Reduction |
 |:-----------------------------------|--------:|---------------------:|------------:|-----------:|------:|
@@ -116,81 +69,128 @@ It also implements the "**Rule Density Curve**" and "**Rare Rule Anomaly (RRA)**
 | [Shuttle telemetry, TEK16](https://raw.githubusercontent.com/GrammarViz2/grammarviz2_src/master/data/TEK16.txt) (128,4,4) | 5,000   | 22,491,306           | 61,682      | 15,573     | 74.8% |
 | [Shuttle telemetry, TEK17](https://raw.githubusercontent.com/GrammarViz2/grammarviz2_src/master/data/TEK17.txt) (128,4,4) | 5,000   | 22,491,306           | 164,225     | 78,211     | 52.4% |
 
+Distance-call counts measure search efficiency, not wall-clock time: on short series such as
+ECG 0606, HOT-SAX often finishes first because building the grammar dominates RRA's run time.
+The [anomaly CLI tutorial](https://grammarviz2.github.io/grammarviz2_site/anomaly/experience-a2/)
+compares the two in more detail.
+
+## Building
+
+GrammarViz builds with Maven and Java 21. All dependencies, including `jmotif-sax` 2.0.2,
+`jmotif-gi` 2.1.0, and `net.seninp:hierarchical-clustering` 2.0.0, resolve from Maven
+Central. The `single` profile also builds the self-contained jar:
+
+```text
+$ mvn -Psingle package
+...
+[INFO] Results:
+[INFO]
+[INFO] Tests run: 62, Failures: 0, Errors: 0, Skipped: 0
+...
+[INFO] --- maven-assembly-plugin:3.8.0:single (make-assembly) @ grammarviz2 ---
+[INFO] Building jar: target/grammarviz2-3.0.5-jar-with-dependencies.jar
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+```
+
+## Running
+
+The jar starts the GUI (main class `net.seninp.grammarviz.GrammarVizGUI`). This command
+allows it up to 4 GB of memory:
+
+```text
+$ java -Xmx4g -jar target/grammarviz2-3.0.5-jar-with-dependencies.jar
+```
+
+## Command line interface
+
+Two command line tools ship in the same jar; run either without arguments to print its
+options.
+
+`net.seninp.grammarviz.GrammarVizAnomaly` finds discords with brute force, HOT-SAX, RRA, RRA
+on a pruned grammar, or RRA with sampled SAX parameters
+(`-alg BRUTEFORCE | HOTSAX | RRA | RRAPRUNED | RRASAMPLED`).
+Select the grammar inference algorithm with `-g SEQUITUR` (the default) or `-g REPAIR`. On
+the bundled ECG 0606 series, RRA finds the known anomaly at position 430:
+
+```text
+$ java -cp target/grammarviz2-3.0.5-jar-with-dependencies.jar net.seninp.grammarviz.GrammarVizAnomaly \
+    -alg RRA -i data/ecg0606_1.csv -w 100 -p 5 -a 5 --strategy NONE
+...
+discord #0 "pos,calls,len,rule 430 14887 101 68", at 430 distance to closest neighbor: 0.06262134977716174, ...
+discord #1 "pos,calls,len,rule 316 12558 101 54", at 316 distance to closest neighbor: 0.03448338808657879, ...
+discord #2 "pos,calls,len,rule 24 14475 101 5", at 24 distance to closest neighbor: 0.032198131031693035, ...
+discord #3 "pos,calls,len,rule 2082 19404 101 144", at 2082 distance to closest neighbor: 0.030021038948161417, ...
+discord #4 "pos,calls,len,rule 1498 26931 101 184", at 1498 distance to closest neighbor: 0.021162714061307847, ...
+
+5 discords found in 0d0h0m0s373ms
+```
+
+RRA visits candidates in random order, so the distance-call counts and the timing change
+from run to run, while the positions and distances stay the same. With `-o <prefix>`, the tool also
+writes the nearest-neighbor distances to `<prefix>_distances.txt` and the rule density
+curve to `<prefix>_coverage.txt`.
+
+`net.seninp.grammarviz.cli.TS2SequiturGrammar` writes the Sequitur grammar of a series to a
+file, with the start positions and lengths of the subsequences behind every rule; `--prune`
+writes the pruned grammar instead:
+
+```text
+$ java -cp target/grammarviz2-3.0.5-jar-with-dependencies.jar net.seninp.grammarviz.cli.TS2SequiturGrammar \
+    -d data/ecg0606_1.csv -o ecg_grammar.txt -w 100 -p 8 -a 4 --strategy EXACT
+$ grep -A8 '^/// R7$' ecg_grammar.txt
+/// R7
+R7 -> 'bbcbbdab bbcbcdab', expanded rule string: 'bbcbbdab bbcbcdab '
+subsequences starts: [62, 209, 506, 652, 798, 943, 1087, 1234, 1384, 1533, 1682, 1828, 1973, 2115]
+subsequences lengths: [105, 107, 107, 105, 107, 106, 106, 106, 106, 107, 106, 107, 107, 107]
+rule occurrence frequency 14
+rule use frequency 4
+min length 105
+max length 107
+mean length 106
+```
+
+Rule R7 captures the 14 normal heartbeats. The project site has step-by-step tutorials for
+[anomaly discovery](https://grammarviz2.github.io/grammarviz2_site/anomaly/experience-a2/)
+and [motif discovery](https://grammarviz2.github.io/grammarviz2_site/motif/experience-m2/)
+from the command line.
+
+## Cross-implementation alignment
+
+The SAX and grammar inference layers GrammarViz uses (sliding-window SAX, RePair, discord
+search) are checked against the R and Python implementations in
+[jmotif-conformance](https://github.com/jMotif/jmotif-conformance), and
+`TestRRATierBConformance` in this repository pins its RRA region-overlap cases for ECG 0606.
+
+## What's new
+
+3.0.5 (2026-12-02) is a maintenance release:
+
+- **Dependencies:** jmotif-sax 2.0.2, jmotif-gi 2.1.0 (Sequitur state is per grammar, so
+  concurrent inferences are isolated), and the maintained `net.seninp:hierarchical-clustering`
+  2.0.0 fork, all from Maven Central.
+- **GUI:** the time series chart no longer crowds out the rule tables and the log pane
+  (a JFreeChart 1.5 default-size regression).
+- **CLI:** `RRASAMPLED` and `EXPERIMENT` now honor `--gi SEQUITUR`.
+
+[CHANGELOG.md](CHANGELOG.md) lists every release since 3.0.0.
 
 ## References
 
-[1] Lin, J., Keogh, E., Wei, L. and Lonardi, S., [*Experiencing SAX: a Novel Symbolic Representation of Time Series*](https://web.archive.org/web/2021/http://cs.gmu.edu/~jessica/SAX_DAMI_preprint.pdf). [DMKD Journal](http://link.springer.com/article/10.1007%2Fs10618-007-0064-z), 2007.
+[1] Lin, J., Keogh, E., Wei, L. and Lonardi, S., [*Experiencing SAX: a Novel Symbolic Representation of Time Series*](https://web.archive.org/web/2021/http://cs.gmu.edu/~jessica/SAX_DAMI_preprint.pdf). [DMKD Journal](https://doi.org/10.1007/s10618-007-0064-z), 2007.
 
-[2] Nevill-Manning, C.G., Witten, I.H., *Identifying Hierarchical Structure in Sequences: A linear-time algorithm.* [arXiv:cs/9709102](http://arxiv.org/abs/cs/9709102), 1997.
+[2] Nevill-Manning, C.G., Witten, I.H., *Identifying Hierarchical Structure in Sequences: A linear-time algorithm.* [arXiv:cs/9709102](https://arxiv.org/abs/cs/9709102), 1997.
 
-[3] Larsson, N. J., Moffat, A., *Offline Dictionary-Based Compression*, IEEE 88 (11): 1722–1732, doi:[10.1109/5.892708](http://ieeexplore.ieee.org/xpl/articleDetails.jsp?arnumber=892708), 2000.
+[3] Larsson, N. J., Moffat, A., *Offline Dictionary-Based Compression*, Proceedings of the IEEE 88 (11): 1722–1732, doi:[10.1109/5.892708](https://doi.org/10.1109/5.892708), 2000.
 
-## [Citing this work](https://raw.githubusercontent.com/GrammarViz2/grammarviz2_src/master/citation.bib)
+## Citing this work
+
+If you use GrammarViz, please cite [4]; for RRA, cite [5]. BibTeX entries are in [`citation.bib`](citation.bib).
 
 [4] Pavel Senin, Jessica Lin, Xing Wang, Tim Oates, Sunil Gandhi, Arnold P. Boedihardjo, Crystal Chen, and Susan Frankenstein. 2018. GrammarViz 3.0: Interactive Discovery of Variable-Length Time Series Patterns. ACM Trans. Knowl. Discov. Data 12, 1, Article 10 (February 2018), 28 pages. DOI: https://doi.org/10.1145/3051126
 
 [5] Senin, P., Lin, J., Wang, X., Oates, T., Gandhi, S., Boedihardjo, A.P., Chen, C., Frankenstein, S., Lerner, M.,  [**Time series anomaly discovery with grammar-based compression**](https://github.com/csdl/techreports/raw/master/techreports/2014/14-05/14-05.pdf), The International Conference on Extending Database Technology, EDBT 15.
 
-## Building
-
-We use Maven and Java 21 to build an executable. All dependencies, including
-**`jmotif-sax` 2.0.2**, **`jmotif-gi` 2.1.0** and **`net.seninp:hierarchical-clustering` 2.0.0**,
-resolve from Maven Central:
-
-<pre>
-$ mvn -Psingle package
-</pre>
-
-Below is a full build trace on Java 21:
-
-<pre>
-
-$ java -version
-openjdk version "21.0.11" 2026-04-21
-OpenJDK Runtime Environment (build 21.0.11+10-1-24.04.2-Ubuntu)
-OpenJDK 64-Bit Server VM (build 21.0.11+10-1-24.04.2-Ubuntu, mixed mode, sharing)
-
-$ mvn -version
-Apache Maven 3.8.7
-Java version: 21.0.11, vendor: Ubuntu, runtime: /usr/lib/jvm/java-21-openjdk-amd64
-Default locale: en_US, platform encoding: UTF-8
-
-$ mvn package -Psingle
-[INFO] Scanning for projects...
-....
-
-[INFO] -------------------------------------------------------
-[INFO]  T E S T S
-[INFO] -------------------------------------------------------
-[INFO] Running net.seninp.grammarviz.view.TestGrammarReductor
-[INFO] Running net.seninp.grammarviz.view.TestParamsSamplerSelection
-[INFO] Running net.seninp.grammarviz.view.TestParamsSamplerGrid
-[INFO] Running net.seninp.grammarviz.anomaly.TestRRAanomaly
-[INFO] Running net.seninp.tinker.TestInterval
-[INFO]
-[INFO] Results:
-[INFO]
-[INFO] Tests run: 26, Failures: 0, Errors: 0, Skipped: 0
-[INFO]
-[INFO] --- jacoco-maven-plugin:0.8.15:report (report) @ grammarviz2 ---
-[INFO] Analyzed bundle 'GrammarViz2' with 25 classes
-[INFO]
-[INFO] --- maven-assembly-plugin:3.3.0:single (make-assembly) @ grammarviz2 ---
-[INFO] Building jar: target/grammarviz2-3.0.5.jar
-[INFO] Building jar: target/grammarviz2-3.0.5-jar-with-dependencies.jar
-[INFO] ------------------------------------------------------------------------
-[INFO] BUILD SUCCESS
-[INFO] ------------------------------------------------------------------------
-[INFO] Total time:  11.205 s
-[INFO] ------------------------------------------------------------------------
-</pre>
-
-## Running
-To run the GrammarViz 3.0 GUI use the `net.seninp.grammarviz.GrammarVizGUI` class, or run the self-contained `jar` from the command line: `$ java -Xmx4g -jar target/grammarviz2-3.0.5-jar-with-dependencies.jar` (here I have allocated a max of 4 GB of memory for GrammarViz).
-
-## CLI interface
-By using CLI as discussed in [these tutorials](https://grammarviz2.github.io/grammarviz2_site/anomaly/experience-a2/), it is possible to save the inferred grammar, motifs, and discords.
-
 ## Made with Aloha!
 ![Made with Aloha!](https://raw.githubusercontent.com/GrammarViz2/grammarviz2_src/master/src/resources/assets/aloha.jpg)
-

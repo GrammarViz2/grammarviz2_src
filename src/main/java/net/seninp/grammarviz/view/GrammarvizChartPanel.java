@@ -100,6 +100,27 @@ public class GrammarvizChartPanel extends JPanel
 
   private static final String LABEL_SELECT_INTERVAL = " Select the timeseries interval for guessing ";
 
+  /** Shown when Guess is pressed: what the guesser does and what the user does next. */
+  static final String GUESS_HELP_HTML = "<html><body style='width: 400px'>"
+      + "<b>How Guess works</b><br>"
+      + "GrammarViz tries every window / PAA / alphabet combination in the ranges you set next. "
+      + "For each one it discretizes the interval you select, builds a grammar, and prunes it "
+      + "down to the rules needed to cover that interval. It keeps the combination whose grammar "
+      + "prunes to the <b>fewest rules</b> (the most compact description of the signal) while "
+      + "still covering at least the <i>minimal rule cover threshold</i> of the interval."
+      + "<br><br>This is the minimum description length (MDL) principle: a compact grammar is a "
+      + "computable approximation of the signal's <b>Kolmogorov (algorithmic) complexity</b>, "
+      + "which itself cannot be computed exactly. Parameters that minimize it capture the "
+      + "signal's structure rather than its noise."
+      + "<br><br><b>Next</b>"
+      + "<ol style='margin-left: 18px'>"
+      + "<li>Drag the mouse from left to right over the chart to select the sampling interval, "
+      + "preferably normal signal without anomalies.</li>"
+      + "<li>Adjust the ranges and the cover threshold, then press OK.</li>"
+      + "<li>Progress is shown next to the <b>Stop!</b> button; Stop! keeps the best "
+      + "parameters found so far.</li>"
+      + "</ol></body></html>";
+
   public static final String SELECTION_CANCELLED = "interval_selection_cancelled";
 
   public static final String SAMPLING_SUCCEEDED = "parameters_sampling_succeeded";
@@ -1093,10 +1114,8 @@ public class GrammarvizChartPanel extends JPanel
       chartPanel.setRangeZoomable(false);
       chartPanel.setDomainZoomable(false);
 
-      JOptionPane.showMessageDialog(this,
-          "Select the sampling range (preferrably the normal signal)\n"
-              + "by dragging the mouse pointer from left to right.",
-          null, JOptionPane.WARNING_MESSAGE);
+      JOptionPane.showMessageDialog(this, GUESS_HELP_HTML, "Guess SAX parameters",
+          JOptionPane.INFORMATION_MESSAGE);
 
       attachMouseMarker();
 

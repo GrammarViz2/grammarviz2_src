@@ -10,6 +10,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   window/PAA/alphabet grid, a progress bar next to the **Stop!** button counts grid points
   (`done / total`), and the chart shows a wait cursor. Both clear when the guess finishes,
   fails or is stopped.
+- **GUI: Guess explains itself.** Pressing **Guess** now shows what the guesser does: it
+  tries every window/PAA/alphabet in the ranges, prunes each grammar to the rules needed to
+  cover the selected interval, and keeps the one that prunes to the fewest rules while meeting
+  the cover threshold. The popup ties this to MDL and Kolmogorov (algorithmic) complexity, then
+  lists the next steps. It replaces the old one-line warning.
 
 ## [3.0.5] — 2026-12-02
 

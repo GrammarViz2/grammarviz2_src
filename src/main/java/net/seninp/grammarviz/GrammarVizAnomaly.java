@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.Date;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -536,7 +535,7 @@ public class GrammarVizAnomaly {
       String outputPrefix, double normalizationThreshold) throws Exception {
 
     LOGGER.info("running RRA with pruning algorithm, building the grammar ...");
-    Date start = new Date();
+    long start = System.currentTimeMillis();
 
     GrammarRules rules;
 
@@ -554,13 +553,13 @@ public class GrammarVizAnomaly {
       rules = rePairGrammar.toGrammarRulesData();
     }
     LOGGER.info(rules.size() + " rules inferred in "
-        + SAXProcessor.timeToString(start.getTime(), new Date().getTime()) + ", pruning ...");
+        + SAXProcessor.timeToString(start, System.currentTimeMillis()) + ", pruning ...");
 
     // prune grammar' rules
     //
     GrammarRules prunedRulesSet = RulePrunerFactory.performPruning(ts, rules);
     LOGGER.info(
-        "finished pruning in " + SAXProcessor.timeToString(start.getTime(), new Date().getTime())
+        "finished pruning in " + SAXProcessor.timeToString(start, System.currentTimeMillis())
             + ", keeping " + prunedRulesSet.size() + " rules for anomaly discovery ...");
 
     RRAIntervalBuilder.BuildResult built = RRAIntervalBuilder.buildFromGrammarRules(prunedRulesSet,
@@ -580,10 +579,10 @@ public class GrammarVizAnomaly {
     // run RRA with this intervals set
     DiscordRecords discords = RRAImplementation.series2RRAAnomalies(ts, discordsToReport, intervals,
         normalizationThreshold);
-    Date end = new Date();
+    long end = System.currentTimeMillis();
 
     System.out.println(discords.toString() + CR + "Discords found in "
-        + SAXProcessor.timeToString(start.getTime(), end.getTime()) + CR);
+        + SAXProcessor.timeToString(start, end) + CR);
 
     // THE DISCORD SEARCH IS DONE RIGHT HERE
     // BELOW IS THE CODE WHICH WRITES THE CURVE AND THE DISTANCE FILE ON FILESYSTEM
@@ -671,7 +670,7 @@ public class GrammarVizAnomaly {
       String outputPrefix, double normalizationThreshold) throws Exception {
 
     LOGGER.info("running RRA algorithm...");
-    Date start = new Date();
+    long start = System.currentTimeMillis();
 
     // [1] get the grammar induced
     //
@@ -680,9 +679,9 @@ public class GrammarVizAnomaly {
     if (GIAlgorithm.SEQUITUR.equals(giImplementation)) {
       rules = SequiturFactory.series2SequiturRules(ts, windowSize, paaSize, alphabetSize,
           saxNRStrategy, normalizationThreshold);
-      Date end = new Date();
+      long end = System.currentTimeMillis();
       LOGGER.info(rules.size() + " Sequitur rules inferred in "
-          + SAXProcessor.timeToString(start.getTime(), end.getTime()));
+          + SAXProcessor.timeToString(start, end));
     }
     else {
       ParallelSAXImplementation ps = new ParallelSAXImplementation();
@@ -692,9 +691,9 @@ public class GrammarVizAnomaly {
       rePairGrammar.expandRules();
       rePairGrammar.buildIntervals(parallelRes, ts, windowSize);
       rules = rePairGrammar.toGrammarRulesData();
-      Date end = new Date();
+      long end = System.currentTimeMillis();
       LOGGER.info(rules.size() + " RePair rules inferred in "
-          + SAXProcessor.timeToString(start.getTime(), end.getTime()));
+          + SAXProcessor.timeToString(start, end));
     }
 
     RRAIntervalBuilder.BuildResult built = RRAIntervalBuilder.buildFromGrammarRules(rules,
@@ -714,10 +713,10 @@ public class GrammarVizAnomaly {
     // run RRA with this intervals set
     DiscordRecords discords = RRAImplementation.series2RRAAnomalies(ts, discordsToReport, intervals,
         normalizationThreshold);
-    Date end = new Date();
+    long end = System.currentTimeMillis();
 
     System.out.println(discords.toString() + CR + discords.getSize() + " discords found in "
-        + SAXProcessor.timeToString(start.getTime(), end.getTime()) + CR);
+        + SAXProcessor.timeToString(start, end) + CR);
 
     // THE DISCORD SEARCH IS DONE RIGHT HERE
     // BELOW IS THE CODE WHICH WRITES THE CURVE AND THE DISTANCE FILE ON FILESYSTEM
@@ -800,13 +799,13 @@ public class GrammarVizAnomaly {
 
     LOGGER.info("running brute force algorithm...");
 
-    Date start = new Date();
+    long start = System.currentTimeMillis();
     DiscordRecords discords = BruteForceDiscordImplementation.series2BruteForceDiscords(ts,
         windowSize, discordsToReport, new LargeWindowAlgorithm(), nThreshold);
-    Date end = new Date();
+    long end = System.currentTimeMillis();
 
     System.out.println(CR + discords.toString() + CR + discords.getSize() + " discords found in "
-        + SAXProcessor.timeToString(start.getTime(), end.getTime()) + CR);
+        + SAXProcessor.timeToString(start, end) + CR);
   }
 
   /**
@@ -826,13 +825,13 @@ public class GrammarVizAnomaly {
 
     LOGGER.info("running HOT SAX hashtable-based algorithm...");
 
-    Date start = new Date();
+    long start = System.currentTimeMillis();
     DiscordRecords discords = HOTSAXImplementation.series2Discords(ts, discordsToReport, windowSize,
         paaSize, alphabetSize, saxNRStrategy, normalizationThreshold);
-    Date end = new Date();
+    long end = System.currentTimeMillis();
 
     System.out.println(CR + discords.toString() + CR + discords.getSize() + " discords found in "
-        + SAXProcessor.timeToString(start.getTime(), end.getTime()) + CR);
+        + SAXProcessor.timeToString(start, end) + CR);
 
   }
 

@@ -17,11 +17,11 @@ import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.text.DecimalFormat;
-import java.text.SimpleDateFormat;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.Date;
 import java.util.List;
 import java.lang.reflect.InvocationTargetException;
 import java.util.concurrent.ExecutorService;
@@ -1208,7 +1208,8 @@ public class GrammarvizChartPanel extends JPanel
       return;
     }
 
-    final String fileName = new SimpleDateFormat("yyyyMMddhhmmssSS'.png'").format(new Date());
+    final String fileName =
+        LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddhhmmssSSS'.png'"));
     try {
 
       NumberAxis domain = (NumberAxis) this.seriesPlot.getDomainAxis();

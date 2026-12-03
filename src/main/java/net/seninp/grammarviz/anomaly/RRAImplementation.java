@@ -3,7 +3,6 @@ package net.seninp.grammarviz.anomaly;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -76,7 +75,7 @@ public class RRAImplementation {
   public static DiscordRecords series2RRAAnomalies(double[] series, int discordCollectionSize,
       ArrayList<RuleInterval> intervals, double zNormThreshold, Random rnd) throws Exception {
 
-    Date gStart = new Date();
+    long gStart = System.currentTimeMillis();
 
     // resulting discords collection
     DiscordRecords discords = new DiscordRecords();
@@ -96,10 +95,10 @@ public class RRAImplementation {
       LOGGER.trace(
           "currently known discords: " + discords.getSize() + " out of " + discordCollectionSize);
 
-      Date start = new Date();
+      long start = System.currentTimeMillis();
       DiscordRecord bestDiscord = findBestDiscordForIntervals(series, intervals, registry,
           zNormThreshold, rnd);
-      Date end = new Date();
+      long end = System.currentTimeMillis();
 
       // if the discord is null, or has a duplicate elsewhere (zero NN distance), stop
       if (!RRAValidation.isValidDiscord(bestDiscord)) {
@@ -110,7 +109,7 @@ public class RRAImplementation {
 
       bestDiscord.setInfo("position " + bestDiscord.getPosition() + ", length "
           + bestDiscord.getLength() + ", NN distance " + bestDiscord.getNNDistance()
-          + ", elapsed time: " + SAXProcessor.timeToString(start.getTime(), end.getTime()) + ", "
+          + ", elapsed time: " + SAXProcessor.timeToString(start, end) + ", "
           + bestDiscord.getInfo());
       LOGGER.debug(bestDiscord.getInfo());
 
@@ -133,7 +132,7 @@ public class RRAImplementation {
     }
 
     LOGGER.info(discords.getSize() + " discords found in "
-        + SAXProcessor.timeToString(gStart.getTime(), new Date().getTime()));
+        + SAXProcessor.timeToString(gStart, System.currentTimeMillis()));
 
     // done deal
     //

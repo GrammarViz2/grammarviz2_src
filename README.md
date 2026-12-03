@@ -184,7 +184,9 @@ search) are checked against the R and Python implementations in
 
 [3] Larsson, N. J., Moffat, A., *Offline Dictionary-Based Compression*, Proceedings of the IEEE 88 (11): 1722–1732, doi:[10.1109/5.892708](https://doi.org/10.1109/5.892708), 2000.
 
-## [Citing this work](https://raw.githubusercontent.com/GrammarViz2/grammarviz2_src/master/citation.bib)
+## Citing this work
+
+If you use GrammarViz, please cite [4]; for RRA, cite [5]. BibTeX entries are in [`citation.bib`](citation.bib).
 
 [4] Pavel Senin, Jessica Lin, Xing Wang, Tim Oates, Sunil Gandhi, Arnold P. Boedihardjo, Crystal Chen, and Susan Frankenstein. 2018. GrammarViz 3.0: Interactive Discovery of Variable-Length Time Series Patterns. ACM Trans. Knowl. Discov. Data 12, 1, Article 10 (February 2018), 28 pages. DOI: https://doi.org/10.1145/3051126
 

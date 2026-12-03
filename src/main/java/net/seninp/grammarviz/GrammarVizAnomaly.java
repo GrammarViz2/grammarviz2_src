@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Random;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.beust.jcommander.JCommander;
@@ -120,6 +121,8 @@ public class GrammarVizAnomaly {
           || AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
         sb.append(" GI Algorithm:                ")
             .append(GrammarVizAnomalyParameters.GI_ALGORITHM_IMPLEMENTATION).append(CR);
+        sb.append(" RRA span cache budget, MiB:  ")
+            .append(GrammarVizAnomalyParameters.SPAN_CACHE_MB).append(CR);
       }
 
       if (AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)
@@ -578,7 +581,7 @@ public class GrammarVizAnomaly {
 
     // run RRA with this intervals set
     DiscordRecords discords = RRAImplementation.series2RRAAnomalies(ts, discordsToReport, intervals,
-        normalizationThreshold);
+        normalizationThreshold, new Random(), GrammarVizAnomalyParameters.SPAN_CACHE_MB);
     long end = System.currentTimeMillis();
 
     System.out.println(discords.toString() + CR + "Discords found in "
@@ -712,7 +715,7 @@ public class GrammarVizAnomaly {
 
     // run RRA with this intervals set
     DiscordRecords discords = RRAImplementation.series2RRAAnomalies(ts, discordsToReport, intervals,
-        normalizationThreshold);
+        normalizationThreshold, new Random(), GrammarVizAnomalyParameters.SPAN_CACHE_MB);
     long end = System.currentTimeMillis();
 
     System.out.println(discords.toString() + CR + discords.getSize() + " discords found in "

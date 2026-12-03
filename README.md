@@ -132,6 +132,21 @@ from run to run, while the positions and distances stay the same. With `-o <pref
 writes the nearest-neighbor distances to `<prefix>_distances.txt` and the rule density
 curve to `<prefix>_coverage.txt`.
 
+**Memory vs speed in RRA.** RRA compares the same grammar spans many times, so one search
+caches each z-normalized span. `--span_cache_mb` caps that cache (default 256 MiB; the Java API
+takes the same budget in `RRAImplementation.series2RRAAnomalies(..., Random, spanCacheMb)`).
+The cap is a ceiling, not an allocation: the cache grows only to what the search needs. When
+the cap is reached, new spans are computed on every call. `0` disables the cache. The results
+are identical for every setting; only time and memory change. RRA search time with RePair,
+`-w 100 -p 4 -a 4`, two discords:
+
+| `--span_cache_mb` | stdb_308 (n = 5,400) | dutch_power (n = 35,040) |
+|---|---:|---:|
+| 0 (off) | 0.78 s | 6.5 s |
+| 16 | 0.28 s | 5.8 s |
+| 64 | 0.27 s | 3.0 s |
+| 256 (default) | 0.30 s | 3.0 s |
+
 `net.seninp.grammarviz.cli.TS2SequiturGrammar` writes the Sequitur grammar of a series to a
 file, with the start positions and lengths of the subsequences behind every rule; `--prune`
 writes the pruned grammar instead:

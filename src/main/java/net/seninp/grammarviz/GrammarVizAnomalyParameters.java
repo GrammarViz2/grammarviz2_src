@@ -57,6 +57,10 @@ public class GrammarVizAnomalyParameters {
   
   @Parameter(names = { "--discords_num", "-n" }, description = "The number of discords to report")
   public static int DISCORDS_NUM = 5;
+
+  @Parameter(names = { "--span_cache_mb" }, description = "RRA span-cache memory budget in MiB"
+      + " (0 disables the cache; results are identical for every value)")
+  public static double SPAN_CACHE_MB = 256;
   
   // GI parameter
   //

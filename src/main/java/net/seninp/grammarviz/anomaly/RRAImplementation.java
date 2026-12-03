@@ -27,6 +27,13 @@ public class RRAImplementation {
   /** Default number of discords reported by the GUI anomaly finder. */
   public static final int DEFAULT_DISCORD_COUNT = 5;
 
+  /**
+   * Default memory budget, in MiB, for the span cache of one RRA search. The cache grows only to
+   * what the search needs; see {@link #series2RRAAnomalies(double[], int, ArrayList, double,
+   * Random, double)}.
+   */
+  public static final double DEFAULT_SPAN_CACHE_MB = 256;
+
   private static TSProcessor tp = new TSProcessor();
 
   // static block - we instantiate the logger
@@ -70,6 +77,35 @@ public class RRAImplementation {
    */
   public static DiscordRecords series2RRAAnomalies(double[] series, int discordCollectionSize,
       ArrayList<RuleInterval> intervals, double zNormThreshold, Random rnd) throws Exception {
+    return series2RRAAnomalies(series, discordCollectionSize, intervals, zNormThreshold, rnd,
+        DEFAULT_SPAN_CACHE_MB);
+  }
+
+  /**
+   * RRA with an explicit memory budget for the span cache. RRA compares the same grammar spans
+   * many times, so one search caches each span (PAA-reduced to the compared length and
+   * z-normalized). The budget is a ceiling, not an allocation: the cache grows only to what the
+   * search needs. When it is full, stored spans are still reused and new ones are computed on
+   * every call. {@code 0} disables the cache and {@link Double#POSITIVE_INFINITY} removes the cap.
+   * The results are identical for every setting; only time and memory change.
+   *
+   * @param series the input timeseries.
+   * @param discordCollectionSize the number of discords to report.
+   * @param intervals the candidate rule intervals.
+   * @param zNormThreshold the z-normalization threshold.
+   * @param rnd the random source for the visit-order shuffle.
+   * @param spanCacheMb the span-cache budget in MiB ({@code >= 0}).
+   * @return the discords collection.
+   * @throws Exception if error occurs.
+   */
+  public static DiscordRecords series2RRAAnomalies(double[] series, int discordCollectionSize,
+      ArrayList<RuleInterval> intervals, double zNormThreshold, Random rnd, double spanCacheMb)
+      throws Exception {
+
+    if (!(spanCacheMb >= 0)) {
+      throw new IllegalArgumentException(
+          "spanCacheMb must be >= 0 (Double.POSITIVE_INFINITY for no cap): " + spanCacheMb);
+    }
 
     long gStart = System.currentTimeMillis();
 
@@ -85,7 +121,7 @@ public class RRAImplementation {
         discordCollectionSize * intervals.get(0).getLength() * 2);
 
     // z-normalized spans, shared by every discord of this search
-    SpanCache spanCache = new SpanCache(series, zNormThreshold);
+    SpanCache spanCache = new SpanCache(series, zNormThreshold, spanCacheMb * 1024 * 1024);
 
     // we conduct the search until the number of discords is less than desired
     //
@@ -172,7 +208,7 @@ public class RRAImplementation {
       ArrayList<RuleInterval> globalIntervals, HashSet<Integer> registry, double zNormThreshold,
       Random rnd) throws Exception {
     return findBestDiscordForIntervals(series, globalIntervals, registry, zNormThreshold, rnd,
-        new SpanCache(series, zNormThreshold));
+        new SpanCache(series, zNormThreshold, DEFAULT_SPAN_CACHE_MB * 1024 * 1024));
   }
 
   private static DiscordRecord findBestDiscordForIntervals(double[] series,
@@ -419,17 +455,22 @@ public class RRAImplementation {
     Span ref = spans.get(reference.getStart(), reference.getEnd(), len);
     Span cand = spans.get(candidate.getStart(), candidate.getEnd(), len);
 
-    // z-norm below threshold returns all zeros and makes unrelated segments look identical
+    // z-norm below threshold returns all zeros and makes unrelated segments look identical, so a
+    // nearly flat span is compared raw; the other span's raw values are recomputed (rare)
     if (ref.z == null || cand.z == null) {
-      return euclideanDistance(ref.values, cand.values, len) / len;
+      double[] a = ref.z == null ? ref.values
+          : spans.values(reference.getStart(), reference.getEnd(), len);
+      double[] b = cand.z == null ? cand.values
+          : spans.values(candidate.getStart(), candidate.getEnd(), len);
+      return euclideanDistance(a, b, len) / len;
     }
     return euclideanDistance(ref.z, cand.z, len) / len;
   }
 
   /**
-   * A span of the series compared at a given length: its values (PAA-reduced when the length is
-   * shorter than the span) and their z-normalization, or {@code null} when the standard deviation
-   * is below the threshold.
+   * A span of the series compared at a given length: its z-normalized values, or, when the
+   * standard deviation is below the threshold, {@code z == null} and the raw values (PAA-reduced
+   * when the length is shorter than the span). Only one of the two arrays is kept.
    */
   private record Span(double[] values, double[] z) {
   }
@@ -442,34 +483,53 @@ public class RRAImplementation {
    * The spans of one RRA search, each computed once. RRA compares the same grammar spans many
    * times (each (span, length) pair recurs tens of times on the test series), and the PAA and
    * z-normalization dominated the distance cost. The arithmetic is the same as computing them on
-   * every call, so the distances are bit-identical.
+   * every call, so the distances are bit-identical. Bounded by a memory budget: once the next span
+   * would exceed it, new spans are computed on every call and only stored ones are reused.
    */
   private static final class SpanCache {
+    /** Bytes per entry beyond the arrays' data: key, record, map node, array headers. */
+    private static final long ENTRY_OVERHEAD = 128;
+
     private final double[] series;
     private final double threshold;
+    private final double budgetBytes;
+    private double usedBytes;
     private final HashMap<SpanKey, Span> spans = new HashMap<SpanKey, Span>();
 
-    SpanCache(double[] series, double threshold) {
+    SpanCache(double[] series, double threshold, double budgetBytes) {
       this.series = series;
       this.threshold = threshold;
+      this.budgetBytes = budgetBytes;
+    }
+
+    /** The span's raw values at the compared length (PAA-reduced when shorter). */
+    double[] values(int start, int end, int len) throws Exception {
+      double[] values = Arrays.copyOfRange(series, start, end);
+      if (len < values.length) {
+        values = tp.paa(values, len);
+      }
+      return values;
     }
 
     Span get(int start, int end, int len) throws Exception {
       SpanKey key = new SpanKey(start, end, len);
       Span span = spans.get(key);
       if (null == span) {
-        double[] values = Arrays.copyOfRange(series, start, end);
-        if (len < values.length) {
-          values = tp.paa(values, len);
-        }
+        double[] values = values(start, end, len);
         // same test as before the cache: a NaN deviation takes the z-norm branch
-        double[] z = null;
         if (!(stDev(values, len) < threshold)) {
-          z = new double[len];
+          double[] z = new double[len];
           znormInto(values, len, threshold, z);
+          span = new Span(null, z);
         }
-        span = new Span(values, z);
-        spans.put(key, span);
+        else {
+          span = new Span(values, null);
+        }
+        double size = 8.0 * len + ENTRY_OVERHEAD;
+        if (usedBytes + size <= budgetBytes) {
+          spans.put(key, span);
+          usedBytes += size;
+        }
       }
       return span;
     }

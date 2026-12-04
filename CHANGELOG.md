@@ -5,6 +5,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- **Fat jar logs INFO.** `grammarviz2-*-jar-with-dependencies.jar` had no Logback
+  configuration, so Logback fell back to DEBUG and the CLIs printed jmotif-sax's discord-search
+  debug lines. The jar now carries an INFO configuration in the same console format
+  (`src/assembly/logback.xml`, added by a custom assembly descriptor). The library jar on
+  Maven Central still carries none. `-Dlogback.configurationFile=<file>` overrides it.
+
 ## [3.0.7] — 2026-12-04
 
 ### Fixed

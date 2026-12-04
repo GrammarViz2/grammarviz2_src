@@ -312,16 +312,14 @@
             <artifactId>maven-assembly-plugin</artifactId>
             <version>${maven-assembly-plugin.version}</version>
             <configuration>
-              <descriptorRefs>
-                <descriptorRef>jar-with-dependencies</descriptorRef>
-              </descriptorRefs>
+              <descriptors>
+                <descriptor>src/assembly/jar-with-dependencies.xml</descriptor>
+              </descriptors>
               <archive>
                 <manifest>
                   <mainClass>net.seninp.grammarviz.GrammarVizGUI</mainClass>
                 </manifest>
               </archive>
-              <!-- <filters> <filter>src/assembly/filter.properties</filter> </filters> <descriptors> 
-                <descriptor>src/assembly/distribution.xml</descriptor> </descriptors> -->
             </configuration>
             <executions>
               <execution>

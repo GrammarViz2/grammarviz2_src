@@ -56,7 +56,7 @@ is better); the last column shows the reduction RRA achieves over HOT-SAX:
 |:-----------------------------------|--------:|---------------------:|------------:|-----------:|------:|
 | [Daily commute](https://raw.githubusercontent.com/GrammarViz2/grammarviz2_src/master/data/anomaly_pruned_hilbert_curve_4Sequitur.csv) (350,15,4)           | 17,175  | 271,442,101          | 879,067     | 112,405    | 87.2% |
 | [Dutch power demand](https://raw.githubusercontent.com/GrammarViz2/grammarviz2_src/master/data/dutch_power_demand.txt) (750,6,3)       | 35,040  | 1.13 * 10^9          | 6,196,356   | 327,950    | 95.7% |
-| [ECG 0606](https://raw.githubusercontent.com/GrammarViz2/grammarviz2_src/master/data/ecg0606_1.csv) (120,4,4)                 | 2,300   | 4,241,541            | 72,390      | 16,717     | 76.9% |
+| [ECG 0606](https://raw.githubusercontent.com/GrammarViz2/grammarviz2_src/master/data/ecg0606_1.csv) (120,4,4)                 | 2,299   | 4,241,541            | 72,390      | 16,717     | 76.9% |
 | [ECG 308](https://raw.githubusercontent.com/GrammarViz2/grammarviz2_src/master/data/stdb_308_0.txt) (300,4,4)                  | 5,400   | 23,044,801           | 327,454     | 14,655     | 95.5% |
 | [ECG 15](https://raw.githubusercontent.com/GrammarViz2/grammarviz2_src/master/data/chfdbchf15_1.csv) (300,4,4)                   | 15,000  | 207,374,401          | 1,434,665   | 111,348    | 92.2% |
 | [ECG 108](https://raw.githubusercontent.com/GrammarViz2/grammarviz2_src/master/data/mitdbx_mitdbx_108_1.txt) (300,4,4)                  | 21,600  | 441,021,001          | 6,041,145   | 150,184    | 97.5% |
@@ -77,7 +77,7 @@ compares the two in more detail.
 ## Building
 
 GrammarViz builds with Maven and Java 21. All dependencies, including `jmotif-sax` 2.0.3,
-`jmotif-gi` 2.1.0, and `net.seninp:hierarchical-clustering` 2.0.0, resolve from Maven
+`jmotif-gi` 2.1.1, and `net.seninp:hierarchical-clustering` 2.0.0, resolve from Maven
 Central. The `single` profile also builds the self-contained jar:
 
 ```text
@@ -85,7 +85,7 @@ $ mvn -Psingle package
 ...
 [INFO] Results:
 [INFO]
-[INFO] Tests run: 66, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 69, Failures: 0, Errors: 0, Skipped: 0
 ...
 [INFO] --- maven-assembly-plugin:3.8.0:single (make-assembly) @ grammarviz2 ---
 [INFO] Building jar: target/grammarviz2-3.0.7-jar-with-dependencies.jar

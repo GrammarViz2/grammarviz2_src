@@ -516,8 +516,8 @@ public class RRAImplementation {
       Span span = spans.get(key);
       if (null == span) {
         double[] values = values(start, end, len);
-        // same test as before the cache: a NaN deviation takes the z-norm branch
-        if (!(stDev(values, len) < threshold)) {
+        // a NaN deviation (a NaN or infinite value in the span) counts as flat
+        if (stDev(values, len) >= threshold) {
           double[] z = new double[len];
           znormInto(values, len, threshold, z);
           span = new Span(null, z);
@@ -543,21 +543,30 @@ public class RRAImplementation {
     return sum / len;
   }
 
-  private static double stDev(double[] series, int len) {
-    double num0 = 0D;
-    double sum = 0D;
+  /**
+   * The population standard deviation by the corrected two-pass formula, var = (sum(d^2) -
+   * sum(d)^2 / n) / n with d the deviations from the mean, clamped at 0. The same arithmetic as
+   * jmotif-sax TSProcessor.stDev (master e66ecee). The one-pass sqrt((n*sum(x^2) - sum(x)^2) /
+   * n^2) used before went negative on constant spans such as 30.4, so sqrt returned NaN and every
+   * distance to the span was NaN.
+   */
+  static double stDev(double[] series, int len) {
+    double avg = mean(series, len);
+    double ss = 0D;
+    double sumD = 0D;
     for (int i = 0; i < len; i++) {
-      double v = series[i];
-      num0 += v * v;
-      sum += v;
+      double d = series[i] - avg;
+      ss = ss + d * d;
+      sumD = sumD + d;
     }
     double n = len;
-    return Math.sqrt((n * num0 - sum * sum) / (n * n));
+    return Math.sqrt(Math.max(0D, (ss - sumD * sumD / n) / n));
   }
 
-  private static void znormInto(double[] src, int len, double threshold, double[] dest) {
+  static void znormInto(double[] src, int len, double threshold, double[] dest) {
     double sd = stDev(src, len);
-    if (sd < threshold) {
+    // !(sd >= t) rather than sd < t: a NaN deviation counts as below the threshold
+    if (!(sd >= threshold)) {
       Arrays.fill(dest, 0, len, 0.0);
       return;
     }

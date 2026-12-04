@@ -37,17 +37,26 @@ public class TestSamplingArgs {
     GrammarVizAnomalyParameters.SUBSAMPLING_FRACTION = fraction;
   }
 
-  @Test(timeout = 60000)
-  public void rejectsSubsampleAboveOne() throws Exception {
+  private static void assertSubsampleRejected(String algorithm) throws Exception {
     try {
-      GrammarVizAnomaly.main(new String[] { "-alg", "RRASAMPLED", "-i",
+      GrammarVizAnomaly.main(new String[] { "-alg", algorithm, "-i",
           "src/resources/test-data/ecg0606_1.csv", "-b", "100 110 10 4 5 1 4 5 1", "-n", "1",
           "--subsample", "1.5" });
-      fail("--subsample 1.5 must be rejected");
+      fail(algorithm + " --subsample 1.5 must be rejected");
     }
     catch (IllegalArgumentException e) {
       assertTrue(e.getMessage(), e.getMessage().contains("--subsample"));
     }
+  }
+
+  @Test(timeout = 60000)
+  public void rejectsSubsampleAboveOne() throws Exception {
+    assertSubsampleRejected("RRASAMPLED");
+  }
+
+  @Test(timeout = 60000)
+  public void rejectsExperimentSubsampleAboveOne() throws Exception {
+    assertSubsampleRejected("EXPERIMENT");
   }
 
   @Test(expected = IllegalArgumentException.class)

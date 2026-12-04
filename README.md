@@ -88,7 +88,7 @@ $ mvn -Psingle package
 [INFO] Tests run: 93, Failures: 0, Errors: 0, Skipped: 0
 ...
 [INFO] --- maven-assembly-plugin:3.8.0:single (make-assembly) @ grammarviz2 ---
-[INFO] Building jar: target/grammarviz2-3.0.7-jar-with-dependencies.jar
+[INFO] Building jar: target/grammarviz2-<version>-jar-with-dependencies.jar
 [INFO] ------------------------------------------------------------------------
 [INFO] BUILD SUCCESS
 [INFO] ------------------------------------------------------------------------
@@ -100,7 +100,7 @@ The jar starts the GUI (main class `net.seninp.grammarviz.GrammarVizGUI`). This 
 allows it up to 4 GB of memory:
 
 ```text
-$ java -Xmx4g -jar target/grammarviz2-3.0.7-jar-with-dependencies.jar
+$ java -Xmx4g -jar target/grammarviz2-<version>-jar-with-dependencies.jar
 ```
 
 ## Command line interface
@@ -115,7 +115,7 @@ Select the grammar inference algorithm with `-g SEQUITUR` (the default) or `-g R
 the bundled ECG 0606 series, RRA finds the known anomaly at position 430:
 
 ```text
-$ java -cp target/grammarviz2-3.0.7-jar-with-dependencies.jar net.seninp.grammarviz.GrammarVizAnomaly \
+$ java -cp target/grammarviz2-<version>-jar-with-dependencies.jar net.seninp.grammarviz.GrammarVizAnomaly \
     -alg RRA -i data/ecg0606_1.csv -w 100 -p 5 -a 5 --strategy NONE
 ...
 discord #0 "pos,calls,len,rule 430 14408 101 68", at 430 distance to closest neighbor: 0.06262134977715346, ...
@@ -156,7 +156,7 @@ file, with the start positions and lengths of the subsequences behind every rule
 writes the pruned grammar instead:
 
 ```text
-$ java -cp target/grammarviz2-3.0.7-jar-with-dependencies.jar net.seninp.grammarviz.cli.TS2SequiturGrammar \
+$ java -cp target/grammarviz2-<version>-jar-with-dependencies.jar net.seninp.grammarviz.cli.TS2SequiturGrammar \
     -d data/ecg0606_1.csv -o ecg_grammar.txt -w 100 -p 8 -a 4 --strategy EXACT
 $ grep -A8 '^/// R7$' ecg_grammar.txt
 /// R7

@@ -31,8 +31,9 @@ master cannot be mistaken for the released jar.
   3e-8 relative where the discords stay the same). On 73 sample-data runs, 71 report the same
   discords. In the other two, `asys40` with RePair (w=100, p=4, a=4, EXACT) now reports the
   flatline (4200, length 54) as its top discord, and `usgs_james_river` (Sequitur, w=100, p=4,
-  a=4, NONE) swaps its second and third discords, both flat spans whose distances were
-  inflated (181103: 0.526 → 0.437).
+  a=4, NONE) swaps its second and third discords: the flat span at 181103 had NaN distances to
+  shorter spans, which inflated its nearest-neighbour distance (0.526 → 0.437), while 117944
+  stays at 0.461.
 - **GUI file loading (GV-1).** A non-numeric row (a header, a blank line, a comma-separated row)
   ended the load. On the first load the model threw `NullPointerException`; after an earlier
   load the GUI showed the previous file's series under the new file's name; a blank line in

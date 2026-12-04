@@ -34,6 +34,12 @@ public class TestRRAFlatSpan {
         assertTrue("value " + v + " length " + len + ": " + sd, sd < 1e-12);
       }
     }
+    // a large offset: without the (sum d)^2 / n correction the mean's rounding error leaves an
+    // SD above the 0.01 threshold
+    double[] span = new double[100];
+    Arrays.fill(span, 1e13 + 0.3);
+    double sd = RRAImplementation.stDev(span, span.length);
+    assertTrue("value 1e13 + 0.3 length 100: " + sd, sd < 1e-12);
   }
 
   @Test

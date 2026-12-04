@@ -78,6 +78,12 @@ public class TestToBoundaries {
     GrammarVizAnomaly.toBoundaries("10 100 10 10 50 10 2 30 2");
   }
 
+  @Test(expected = IllegalArgumentException.class)
+  public void rejectsAlphabetTwentyOne() {
+    // the maximum is exclusive, so 2 22 1 visits 21
+    GrammarVizAnomaly.toBoundaries("10 100 10 10 50 10 2 22 1");
+  }
+
   @Test
   public void acceptsAlphabetsUpToTwenty() {
     // the maximum is exclusive, so 2 21 1 visits 2..20 and 2 23 3 visits 2..20 too

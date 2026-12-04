@@ -5,6 +5,9 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+Master builds as `3.0.8-SNAPSHOT` until the next release, so a local `mvn install` of
+master cannot be mistaken for the released jar.
+
 ### Fixed
 - **Fat jar logs INFO.** `grammarviz2-*-jar-with-dependencies.jar` had no Logback
   configuration, so Logback fell back to DEBUG and the CLIs printed jmotif-sax's discord-search

@@ -140,12 +140,16 @@ the cap is reached, new spans are computed on every call. `0` disables the cache
 are identical for every setting; only time and memory change. RRA search time with RePair,
 `-w 100 -p 4 -a 4`, two discords:
 
+<!-- span-budget:start -->
 | `--span_cache_mb` | stdb_308 (n = 5,400) | dutch_power (n = 35,040) |
 |---|---:|---:|
-| 0 (off) | 0.78 s | 6.5 s |
-| 16 | 0.28 s | 5.8 s |
-| 64 | 0.27 s | 3.0 s |
-| 256 (default) | 0.30 s | 3.0 s |
+| 0 (off) | 0.089 s | 0.46 s |
+| 16 | 0.030 s | 0.33 s |
+| 64 | 0.029 s | 0.21 s |
+| 256 (default) | 0.029 s | 0.21 s |
+
+_Generated 2026-12-04 14:37 UTC by `java -cp target/grammarviz2-<version>-jar-with-dependencies.jar scripts/SpanBudget.java --update-readme` (GrammarViz 3.0.8-SNAPSHOT (0a99829), Java 21.0.13.1, AMD Ryzen 9 5950X 16-Core Processor; best of 5)._
+<!-- span-budget:end -->
 
 `net.seninp.grammarviz.cli.TS2SequiturGrammar` writes the Sequitur grammar of a series to a
 file, with the start positions and lengths of the subsequences behind every rule; `--prune`

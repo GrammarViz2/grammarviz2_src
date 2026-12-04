@@ -85,7 +85,7 @@ $ mvn -Psingle package
 ...
 [INFO] Results:
 [INFO]
-[INFO] Tests run: 93, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 97, Failures: 0, Errors: 0, Skipped: 0
 ...
 [INFO] --- maven-assembly-plugin:3.8.0:single (make-assembly) @ grammarviz2 ---
 [INFO] Building jar: target/grammarviz2-<version>-jar-with-dependencies.jar

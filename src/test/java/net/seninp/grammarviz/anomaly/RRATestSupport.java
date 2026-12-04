@@ -43,7 +43,13 @@ final class RRATestSupport {
           zNormThreshold);
     }
     ParallelSAXImplementation ps = new ParallelSAXImplementation();
-    SAXRecords sax = ps.process(series, 2, window, paa, alphabet, nr, zNormThreshold);
+    SAXRecords sax;
+    try {
+      sax = ps.process(series, 2, window, paa, alphabet, nr, zNormThreshold);
+    }
+    finally {
+      ps.shutdown(); // its pool threads are not daemons
+    }
     RePairGrammar grammar = RePairFactory.buildGrammar(sax);
     grammar.expandRules();
     grammar.buildIntervals(sax, series, window);

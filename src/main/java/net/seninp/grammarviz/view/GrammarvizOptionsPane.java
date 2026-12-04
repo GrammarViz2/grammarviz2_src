@@ -230,7 +230,7 @@ public class GrammarvizOptionsPane extends JPanel {
     giRadioButtons[0] = new JRadioButton("Sequitur");
     giRadioButtons[0].setActionCommand(GI_SEQUITUR);
 
-    giRadioButtons[1] = new JRadioButton("Re-Pair");
+    giRadioButtons[1] = new JRadioButton("RePair");
     giRadioButtons[1].setActionCommand(GI_REPAIR);
 
     for (int i = 0; i < GI_BUTTONS_NUM; i++) {

@@ -76,9 +76,15 @@ public class SamplerAnomaly {
         // infer the grammar
         //
         ParallelSAXImplementation ps = new ParallelSAXImplementation();
-        SAXRecords parallelRes = ps.process(ts, 2, SamplerAnomalyParameters.SAX_WINDOW_SIZE,
-            SamplerAnomalyParameters.SAX_PAA_SIZE, SamplerAnomalyParameters.SAX_ALPHABET_SIZE,
-            SamplerAnomalyParameters.SAX_NR_STRATEGY, SamplerAnomalyParameters.SAX_NORM_THRESHOLD);
+        SAXRecords parallelRes;
+        try {
+          parallelRes = ps.process(ts, 2, SamplerAnomalyParameters.SAX_WINDOW_SIZE,
+              SamplerAnomalyParameters.SAX_PAA_SIZE, SamplerAnomalyParameters.SAX_ALPHABET_SIZE,
+              SamplerAnomalyParameters.SAX_NR_STRATEGY, SamplerAnomalyParameters.SAX_NORM_THRESHOLD);
+        }
+        finally {
+          ps.shutdown(); // its pool threads are not daemons
+        }
         RePairGrammar rePairGrammar = RePairFactory.buildGrammar(parallelRes);
         rePairGrammar.expandRules();
         rePairGrammar.buildIntervals(parallelRes, ts, SamplerAnomalyParameters.SAX_WINDOW_SIZE);

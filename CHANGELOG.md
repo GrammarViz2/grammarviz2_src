@@ -5,6 +5,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [3.0.7] — 2026-12-04
+
 ### Fixed
 - **RRA with RePair never exited.** `GrammarVizAnomaly -alg RRA -g REPAIR` (and `RRAPRUNED`)
   printed its discords and then hung: the parallel SAX pool's threads are not daemons and were
@@ -21,6 +23,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 - The GUI's grammar option reads "RePair", the spelling used across the stack (was "Re-Pair").
+- **Dependencies:** jmotif-gi 2.1.1. Its `GIAlgorithm.toString()` returns "RePair", so the
+  CLI usage text lists `-g` values as `[Sequitur, RePair]`.
 
 ## [3.0.6] — 2026-12-03
 

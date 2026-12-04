@@ -1,0 +1,13 @@
+<!-- Logging for the self-contained jar (see jar-with-dependencies.xml): INFO and above, in
+     Logback's default console format. Without a configuration Logback logs DEBUG.
+     To see DEBUG output, run with -Dlogback.configurationFile=<your logback.xml>. -->
+<configuration>
+  <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder class="ch.qos.logback.core.encoder.LayoutWrappingEncoder">
+      <layout class="ch.qos.logback.classic.layout.TTLLLayout"/>
+    </encoder>
+  </appender>
+  <root level="INFO">
+    <appender-ref ref="CONSOLE"/>
+  </root>
+</configuration>

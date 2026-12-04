@@ -127,51 +127,75 @@ public class GrammarVizModel {
       return;
     }
 
-    // read the input
-    //
-    ArrayList<Double> data = new ArrayList<Double>();
-
-    // lets go
-    try {
-
-      // set the lines limit
-      long loadLimit = 0l;
-      if (!(null == limitStr) && !(limitStr.isEmpty())) {
-        loadLimit = Long.parseLong(limitStr);
+    // set the lines limit, before reading anything
+    long loadLimit = 0L;
+    if (!(null == limitStr) && !(limitStr.isEmpty())) {
+      try {
+        loadLimit = Long.parseLong(limitStr.trim());
       }
+      catch (NumberFormatException e) {
+        loadLimit = -1L;
+      }
+      if (loadLimit < 0) {
+        this.clearData();
+        this.log("unable to load data - the row limit \"" + limitStr
+            + "\" is not a non-negative integer");
+        return;
+      }
+    }
 
-      try (BufferedReader reader = Files.newBufferedReader(path, DEFAULT_CHARSET)) {
-        String line = null;
-        long lineCounter = 0;
-        while ((line = reader.readLine()) != null) {
-          String[] lineSplit = line.trim().split("\\s+");
-          // we read only first column
-          // for (int i = 0; i < lineSplit.length; i++) {
-          double value = new BigDecimal(lineSplit[0]).doubleValue();
-          data.add(value);
-          // }
-          lineCounter++;
-          // break the load if needed
-          if ((loadLimit > 0) && (lineCounter > loadLimit)) {
-            break;
-          }
+    // read the first column into a local list; skip rows whose first token is not a number (a
+    // header, a blank line, a comma-separated row), as jmotif-sax TSProcessor.readTS does for the
+    // CLI. The model's series changes only when the file yields at least one value.
+    ArrayList<Double> data = new ArrayList<Double>();
+    long skipped = 0;
+    try (BufferedReader reader = Files.newBufferedReader(path, DEFAULT_CHARSET)) {
+      String line = null;
+      long lineCounter = 0;
+      while ((line = reader.readLine()) != null) {
+        String[] lineSplit = line.trim().split("\\s+");
+        double value;
+        try {
+          value = new BigDecimal(lineSplit[0]).doubleValue();
+        }
+        catch (NumberFormatException e) {
+          skipped++;
+          continue;
+        }
+        data.add(value);
+        lineCounter++;
+        // break the load if needed
+        if ((loadLimit > 0) && (lineCounter > loadLimit)) {
+          break;
         }
       }
     }
-    catch (Exception e) {
+    catch (IOException e) {
       LOGGER.error("error while trying to read data from {}", this.dataFileName, e);
+      this.clearData();
       this.log("error while trying to read data from " + this.dataFileName + ":\n"
           + StackTrace.toString(e));
+      return;
     }
 
-    // convert to simple doubles array and clean the variable
-    if (!(data.isEmpty())) {
-      this.ts = new double[data.size()];
-      for (int i = 0; i < data.size(); i++) {
-        this.ts[i] = data.get(i);
-      }
+    if (skipped > 0) {
+      LOGGER.info("skipped {} non-numeric rows in {}", skipped, this.dataFileName);
+      this.log("skipped " + skipped + " rows of " + this.dataFileName
+          + " whose first column is not a number");
     }
-    data = new ArrayList<Double>();
+
+    if (data.isEmpty()) {
+      this.clearData();
+      this.log("unable to load data - " + this.dataFileName
+          + " has no numeric values in its first whitespace-separated column");
+      return;
+    }
+
+    // convert to simple doubles array
+    this.ts = new double[data.size()];
+    for (int i = 0; i < data.size(); i++) {
+      this.ts[i] = data.get(i);
+    }
     this.chartData = null;
 
     LOGGER.info("loaded " + this.ts.length + " points....");
@@ -182,6 +206,15 @@ public class GrammarVizModel {
     // and send the timeseries
     this.messageBoard.fire(new GrammarVizMessage(GrammarVizMessage.TIME_SERIES_MESSAGE, this.ts));
 
+  }
+
+  /**
+   * Forgets the loaded series and its chart data, so a failed load cannot leave the previous
+   * file's series in place under the new file's name.
+   */
+  private void clearData() {
+    this.ts = null;
+    this.chartData = null;
   }
 
   /**
@@ -261,22 +294,39 @@ public class GrammarVizModel {
         }
         else {
 
-          ParallelSAXImplementation ps = new ParallelSAXImplementation();
-          SAXRecords parallelRes;
-          try {
-            parallelRes = ps.process(ts, 2, windowSize, paaSize, alphabetSize,
-                numerosityReductionStrategy, normalizationThreshold);
+          GrammarRules rules;
+          if (useSlidingWindow) {
+            ParallelSAXImplementation ps = new ParallelSAXImplementation();
+            SAXRecords parallelRes;
+            try {
+              parallelRes = ps.process(ts, 2, windowSize, paaSize, alphabetSize,
+                  numerosityReductionStrategy, normalizationThreshold);
+            }
+            finally {
+              ps.shutdown(); // its pool threads are not daemons
+            }
+
+            RePairGrammar rePairGrammar = RePairFactory.buildGrammar(parallelRes);
+
+            rePairGrammar.expandRules();
+            rePairGrammar.buildIntervals(parallelRes, ts, windowSize);
+
+            rules = rePairGrammar.toGrammarRulesData();
           }
-          finally {
-            ps.shutdown(); // its pool threads are not daemons
+          else {
+            // chunking, as in the Sequitur branch: paaSize letters for the whole series, and rule
+            // intervals from the chunk positions (RePair's buildIntervals assumes a window)
+            SAXProcessor sp = new SAXProcessor();
+            SAXRecords saxFrequencyData = sp.ts2saxByChunking(ts, paaSize,
+                na.getCuts(alphabetSize), normalizationThreshold);
+
+            RePairGrammar rePairGrammar = RePairFactory.buildGrammar(saxFrequencyData);
+            rePairGrammar.expandRules();
+
+            rules = rePairGrammar.toGrammarRulesData();
+            SequiturFactory.updateRuleIntervals(rules, saxFrequencyData, false, this.ts,
+                windowSize, paaSize);
           }
-
-          RePairGrammar rePairGrammar = RePairFactory.buildGrammar(parallelRes);
-
-          rePairGrammar.expandRules();
-          rePairGrammar.buildIntervals(parallelRes, ts, windowSize);
-
-          GrammarRules rules = rePairGrammar.toGrammarRulesData();
 
           this.chartData.setGrammarRules(rules);
 

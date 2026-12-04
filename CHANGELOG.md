@@ -19,11 +19,57 @@ master cannot be mistaken for the released jar.
   same. The program behind the old values was not committed.
 
 ### Fixed
+- **RRA compares flat spans (GV-26).** RRA computed a span's standard deviation with the
+  one-pass formula sqrt((n·Σx² − (Σx)²) / n²). On a constant span whose value is not exactly
+  representable, such as asys40's 168-point flatline at 30.4, rounding made the radicand
+  negative, so the deviation, the z-normalized span and every distance to it were NaN. RRA then
+  never reported the span and skipped it as a neighbour, which inflated other spans' distances.
+  The same happened to constant integer spans once PAA shortened them to a compared length. The
+  formula dates from the first release. RRA now uses the corrected two-pass formula of jmotif-sax
+  master (e66ecee), var = (Σd² − (Σd)²/n) / n, clamped at 0, and treats a NaN deviation as below
+  the threshold. **Results change.** Distances differ in the last digits on every series (at most
+  3e-8 relative where the discords stay the same). On 73 sample-data runs, 71 report the same
+  discords. In the other two, `asys40` with RePair (w=100, p=4, a=4, EXACT) now reports the
+  flatline (4200, length 54) as its top discord, and `usgs_james_river` (Sequitur, w=100, p=4,
+  a=4, NONE) swaps its second and third discords: the flat span at 181103 had NaN distances to
+  shorter spans, which inflated its nearest-neighbour distance (0.526 → 0.437), while 117944
+  stays at 0.461.
+- **GUI file loading (GV-1).** A non-numeric row (a header, a blank line, a comma-separated row)
+  ended the load. On the first load the model threw `NullPointerException`; after an earlier
+  load the GUI showed the previous file's series under the new file's name; a blank line in
+  mid-file truncated the series. This dates from the first GUI. The loader now skips such rows,
+  as the CLI's reader does, and reports how many it skipped. A file with no numeric rows, or a
+  row limit that is not a non-negative integer, fails the load with a message and leaves no
+  series loaded.
+- **'Cluster rules' after 'Prune rules' (GV-27).** Pruning keeps the original rule numbers, so
+  they have gaps, and clustering looked rules up by 0..size−1 and threw
+  `NullPointerException` at the first gap. This dates from 3.0.0, which added pruning.
+  Clustering now iterates the rules it has. Unpruned grammars cluster as before.
+- **RRASAMPLED and EXPERIMENT check their parameters (GV-2).** A grid step of 0 or less made the
+  grid loop endless; `--subsample` above 1 sampled the parameters on the series padded with
+  zeros; an alphabet size outside 2..20 made one grid point abort the whole run. The CLI now
+  stops before reading the data, with a message naming the bad value, when a step is not
+  positive, a minimum exceeds its maximum, the grid visits an alphabet size outside 2..20, or
+  `--subsample` is outside (0, 1]. The grid maxima stay exclusive; making them inclusive waits
+  for 3.1 (GV-3).
+- **GUI RePair honours the 'sliding window' switch (GV-4).** With the switch off, RePair still
+  ran a sliding window, with the hidden window field's value and the 'Segments number' as the
+  PAA size; this dates from 2015, when RePair joined the GUI (issue #10). RePair now chunks the
+  series as Sequitur does: one SAX letter per segment, rule intervals from the segment
+  positions. With the switch on nothing changes.
 - **Fat jar logs INFO.** `grammarviz2-*-jar-with-dependencies.jar` had no Logback
   configuration, so Logback fell back to DEBUG and the CLIs printed jmotif-sax's discord-search
   debug lines. The jar now carries an INFO configuration in the same console format
   (`src/assembly/logback.xml`, added by a custom assembly descriptor). The library jar on
   Maven Central still carries none. `-Dlogback.configurationFile=<file>` overrides it.
+
+### Changed
+- **Library users no longer inherit Logback (GV-10).** `logback-classic` reached every project
+  that depends on `net.seninp:grammarviz2`, from GrammarViz's own runtime dependency (since
+  3.0.1; compile scope before) and from jmotif-gi 2.1.1's. A consumer with its own SLF4J
+  provider got two, and SLF4J picked one. Logback is now an optional dependency, and the one
+  jmotif-gi brings is excluded. The CLIs, the GUI and the self-contained jar still log INFO
+  through Logback. A project that relied on the transitive Logback must add it itself.
 
 ## [3.0.7] — 2026-12-04
 

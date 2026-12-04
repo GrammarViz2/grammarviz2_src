@@ -1,0 +1,133 @@
+package net.seninp.grammarviz.model;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import net.seninp.gi.GIAlgorithm;
+import net.seninp.jmotif.sax.NumerosityReductionStrategy;
+
+/**
+ * GUI data loading, run on the model without a window (audit GV-1). A non-numeric row used to end
+ * the load: on a first load the model threw NullPointerException, and after an earlier load it
+ * broadcast the previous file's series under the new file's name.
+ */
+public class TestGrammarVizModelLoad {
+
+  @Rule
+  public TemporaryFolder tmp = new TemporaryFolder();
+
+  private GrammarVizModel model;
+  private final List<double[]> series = new ArrayList<double[]>();
+  private final List<String> status = new ArrayList<String>();
+
+  @Before
+  public void setUp() {
+    model = new GrammarVizModel();
+    model.addListener(msg -> {
+      if (GrammarVizMessage.TIME_SERIES_MESSAGE.equals(msg.getType())) {
+        series.add((double[]) msg.getPayload());
+      }
+      else if (GrammarVizMessage.STATUS_MESSAGE.equals(msg.getType())) {
+        status.add((String) msg.getPayload());
+      }
+    });
+  }
+
+  private String file(String name, String content) throws Exception {
+    File f = tmp.newFile(name);
+    Files.write(f.toPath(), content.getBytes(StandardCharsets.UTF_8));
+    return f.getAbsolutePath();
+  }
+
+  private void load(String path, String limit) {
+    model.setDataSource(path);
+    model.loadData(limit);
+  }
+
+  /** The last series broadcast since the last reset, or null if none was. */
+  private double[] lastSeries() {
+    return series.isEmpty() ? null : series.get(series.size() - 1);
+  }
+
+  private boolean statusContains(String text) {
+    for (String s : status) {
+      if (s.contains(text)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private void loadGoodFileThenReset() throws Exception {
+    load(file("good.txt", "1.0\n2.0\n3.0\n4.0\n5.0\n"), "");
+    assertArrayEquals(new double[] { 1, 2, 3, 4, 5 }, lastSeries(), 0.0);
+    series.clear();
+    status.clear();
+  }
+
+  /** True if the model holds no series: Process data refuses to run. */
+  private boolean modelHasNoData() throws Exception {
+    status.clear();
+    model.processData(GIAlgorithm.SEQUITUR, true, NumerosityReductionStrategy.EXACT, 2, 2, 3,
+        0.01, null);
+    return statusContains("no data were loaded");
+  }
+
+  @Test
+  public void headerRowIsSkippedOnFirstLoad() throws Exception {
+    load(file("header.csv", "value\n10.0\n20.0\n30.0\n"), "");
+    assertArrayEquals(new double[] { 10, 20, 30 }, lastSeries(), 0.0);
+    assertTrue(status.toString(), statusContains("skipped 1 rows"));
+  }
+
+  @Test
+  public void headerFileAfterGoodFileLoadsItsOwnSeries() throws Exception {
+    loadGoodFileThenReset();
+    load(file("header.csv", "value\n10.0\n20.0\n30.0\n"), "");
+    assertArrayEquals(new double[] { 10, 20, 30 }, lastSeries(), 0.0);
+  }
+
+  @Test
+  public void blankLineDoesNotTruncate() throws Exception {
+    load(file("midbad.txt", "10.0\n20.0\n\n30.0\n40.0\n"), "");
+    assertArrayEquals(new double[] { 10, 20, 30, 40 }, lastSeries(), 0.0);
+  }
+
+  @Test
+  public void fileWithoutNumbersLeavesNoStaleSeries() throws Exception {
+    loadGoodFileThenReset();
+    load(file("comma.csv", "10.0,1\n20.0,2\n30.0,3\n"), "");
+    assertNull("no series may be broadcast", lastSeries());
+    assertTrue(status.toString(), statusContains("unable to load data"));
+    assertTrue("the previous series must be gone", modelHasNoData());
+  }
+
+  @Test
+  public void emptyFileLeavesNoStaleSeries() throws Exception {
+    loadGoodFileThenReset();
+    load(file("empty.txt", ""), "");
+    assertNull(lastSeries());
+    assertTrue(modelHasNoData());
+  }
+
+  @Test
+  public void badRowLimitIsRejectedBeforeReading() throws Exception {
+    loadGoodFileThenReset();
+    load(file("good2.txt", "7.0\n8.0\n9.0\n"), "abc");
+    assertNull("no series may be broadcast", lastSeries());
+    assertTrue(status.toString(), statusContains("row limit \"abc\""));
+    assertTrue(modelHasNoData());
+  }
+}

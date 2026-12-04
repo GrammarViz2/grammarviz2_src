@@ -14,8 +14,8 @@ public class TestToBoundaries {
 
   @Test
   public void parsesNineIntegers() {
-    assertArrayEquals(new int[] {10, 20, 30, 40, 50, 60, 70, 80, 90},
-        GrammarVizAnomaly.toBoundaries("10 20 30 40 50 60 70 80 90"));
+    assertArrayEquals(new int[] {10, 100, 10, 10, 50, 10, 2, 12, 2},
+        GrammarVizAnomaly.toBoundaries("10 100 10 10 50 10 2 12 2"));
   }
 
   @Test
@@ -42,5 +42,52 @@ public class TestToBoundaries {
   @Test(expected = IllegalArgumentException.class)
   public void rejectsNull() {
     GrammarVizAnomaly.toBoundaries(null);
+  }
+
+  // GV-2: a step of 0 or less made the RRASAMPLED and EXPERIMENT grid loops endless
+
+  @Test(expected = IllegalArgumentException.class)
+  public void rejectsZeroWindowStep() {
+    GrammarVizAnomaly.toBoundaries("10 100 0 10 50 10 2 12 2");
+  }
+
+  @Test(expected = IllegalArgumentException.class)
+  public void rejectsZeroPaaStep() {
+    GrammarVizAnomaly.toBoundaries("10 100 10 10 50 0 2 12 2");
+  }
+
+  @Test(expected = IllegalArgumentException.class)
+  public void rejectsNegativeAlphabetStep() {
+    GrammarVizAnomaly.toBoundaries("10 100 10 10 50 10 2 12 -2");
+  }
+
+  @Test(expected = IllegalArgumentException.class)
+  public void rejectsMinimumAboveMaximum() {
+    GrammarVizAnomaly.toBoundaries("100 10 10 10 50 10 2 12 2");
+  }
+
+  // GV-2: an alphabet size outside 2..20 made rp.sample throw and abort the whole run
+
+  @Test(expected = IllegalArgumentException.class)
+  public void rejectsAlphabetBelowTwo() {
+    GrammarVizAnomaly.toBoundaries("10 100 10 10 50 10 1 12 2");
+  }
+
+  @Test(expected = IllegalArgumentException.class)
+  public void rejectsAlphabetAboveTwenty() {
+    GrammarVizAnomaly.toBoundaries("10 100 10 10 50 10 2 30 2");
+  }
+
+  @Test(expected = IllegalArgumentException.class)
+  public void rejectsAlphabetTwentyOne() {
+    // the maximum is exclusive, so 2 22 1 visits 21
+    GrammarVizAnomaly.toBoundaries("10 100 10 10 50 10 2 22 1");
+  }
+
+  @Test
+  public void acceptsAlphabetsUpToTwenty() {
+    // the maximum is exclusive, so 2 21 1 visits 2..20 and 2 23 3 visits 2..20 too
+    GrammarVizAnomaly.toBoundaries("10 100 10 10 50 10 2 21 1");
+    GrammarVizAnomaly.toBoundaries("10 100 10 10 50 10 2 23 3");
   }
 }

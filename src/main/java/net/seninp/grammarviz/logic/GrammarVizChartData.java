@@ -331,10 +331,10 @@ public class GrammarVizChartData implements GrammarVizListener {
       pointsNumber[i].setPointValue(this.originalTimeSeries[i]);
     }
 
-    // get all the rules and populate the occurrence density
-    int rulesNum = this.getRulesNumber();
-    for (int i = 0; i < rulesNum; i++) {
-      ArrayList<RuleInterval> arrPos = this.getRulePositionsByRuleNum(i);
+    // get all the rules and populate the occurrence density; iterate the records, not 0..size-1:
+    // a pruned grammar keeps the original rule numbers, so its numbers have gaps
+    for (GrammarRuleRecord ruleRec : this.grammarRules) {
+      ArrayList<RuleInterval> arrPos = ruleRec.getRuleIntervals();
       for (RuleInterval saxPos : arrPos) {
         int start = saxPos.getStart();
         int end = saxPos.getEnd() - 1;
@@ -791,15 +791,15 @@ public class GrammarVizChartData implements GrammarVizListener {
     // result
     ArrayList<SAXMotif> allMotifs = new ArrayList<SAXMotif>();
 
-    // iterate over all rules
-    for (int i = 0; i < this.getRulesNumber(); i++) {
+    // iterate over all rules; a pruned grammar keeps the original rule numbers, which have gaps
+    for (GrammarRuleRecord ruleRec : this.grammarRules) {
 
       // iterate over all segments/motifs/sub-sequences which correspond to the rule
-      ArrayList<RuleInterval> arrPos = this.getRulePositionsByRuleNum(i);
+      ArrayList<RuleInterval> arrPos = ruleRec.getRuleIntervals();
       for (RuleInterval saxPos : arrPos) {
         SAXMotif motif = new SAXMotif();
         motif.setPos(saxPos);
-        motif.setRuleIndex(i);
+        motif.setRuleIndex(ruleRec.getRuleNumber());
         motif.setClassified(false);
         allMotifs.add(motif);
       }

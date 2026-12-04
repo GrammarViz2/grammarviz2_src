@@ -85,10 +85,10 @@ $ mvn -Psingle package
 ...
 [INFO] Results:
 [INFO]
-[INFO] Tests run: 69, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 97, Failures: 0, Errors: 0, Skipped: 0
 ...
 [INFO] --- maven-assembly-plugin:3.8.0:single (make-assembly) @ grammarviz2 ---
-[INFO] Building jar: target/grammarviz2-3.0.7-jar-with-dependencies.jar
+[INFO] Building jar: target/grammarviz2-<version>-jar-with-dependencies.jar
 [INFO] ------------------------------------------------------------------------
 [INFO] BUILD SUCCESS
 [INFO] ------------------------------------------------------------------------
@@ -100,7 +100,7 @@ The jar starts the GUI (main class `net.seninp.grammarviz.GrammarVizGUI`). This 
 allows it up to 4 GB of memory:
 
 ```text
-$ java -Xmx4g -jar target/grammarviz2-3.0.7-jar-with-dependencies.jar
+$ java -Xmx4g -jar target/grammarviz2-<version>-jar-with-dependencies.jar
 ```
 
 ## Command line interface
@@ -115,16 +115,16 @@ Select the grammar inference algorithm with `-g SEQUITUR` (the default) or `-g R
 the bundled ECG 0606 series, RRA finds the known anomaly at position 430:
 
 ```text
-$ java -cp target/grammarviz2-3.0.7-jar-with-dependencies.jar net.seninp.grammarviz.GrammarVizAnomaly \
+$ java -cp target/grammarviz2-<version>-jar-with-dependencies.jar net.seninp.grammarviz.GrammarVizAnomaly \
     -alg RRA -i data/ecg0606_1.csv -w 100 -p 5 -a 5 --strategy NONE
 ...
-discord #0 "pos,calls,len,rule 430 14887 101 68", at 430 distance to closest neighbor: 0.06262134977716174, ...
-discord #1 "pos,calls,len,rule 316 12558 101 54", at 316 distance to closest neighbor: 0.03448338808657879, ...
-discord #2 "pos,calls,len,rule 24 14475 101 5", at 24 distance to closest neighbor: 0.032198131031693035, ...
-discord #3 "pos,calls,len,rule 2082 19404 101 144", at 2082 distance to closest neighbor: 0.030021038948161417, ...
-discord #4 "pos,calls,len,rule 1498 26931 101 184", at 1498 distance to closest neighbor: 0.021162714061307847, ...
+discord #0 "pos,calls,len,rule 430 14408 101 68", at 430 distance to closest neighbor: 0.06262134977715346, ...
+discord #1 "pos,calls,len,rule 316 11945 101 54", at 316 distance to closest neighbor: 0.03448338808656916, ...
+discord #2 "pos,calls,len,rule 24 12654 101 5", at 24 distance to closest neighbor: 0.03219813103166307, ...
+discord #3 "pos,calls,len,rule 2082 18866 101 144", at 2082 distance to closest neighbor: 0.030021038948174848, ...
+discord #4 "pos,calls,len,rule 1498 25139 101 184", at 1498 distance to closest neighbor: 0.021162714061274852, ...
 
-5 discords found in 0d0h0m0s373ms
+5 discords found in 0d0h0m0s182ms
 ```
 
 RRA visits candidates in random order, so the distance-call counts and the timing change
@@ -156,7 +156,7 @@ file, with the start positions and lengths of the subsequences behind every rule
 writes the pruned grammar instead:
 
 ```text
-$ java -cp target/grammarviz2-3.0.7-jar-with-dependencies.jar net.seninp.grammarviz.cli.TS2SequiturGrammar \
+$ java -cp target/grammarviz2-<version>-jar-with-dependencies.jar net.seninp.grammarviz.cli.TS2SequiturGrammar \
     -d data/ecg0606_1.csv -o ecg_grammar.txt -w 100 -p 8 -a 4 --strategy EXACT
 $ grep -A8 '^/// R7$' ecg_grammar.txt
 /// R7

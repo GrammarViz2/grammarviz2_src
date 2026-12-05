@@ -167,6 +167,9 @@ def applies_to_repo(check: dict, repo_name: str) -> bool:
 
 
 def touched_files(check: dict, files: list[FileDiff], exclude: list[str]) -> list[FileDiff]:
+    """Files the check reads. A check with `all_paths = true` ignores `exclude`."""
+    if check.get("all_paths"):
+        exclude = []
     return [
         f for f in files
         if path_matches(f.path, check["paths"]) and not path_matches(f.path, exclude)
@@ -317,8 +320,13 @@ def render_list(kb: dict) -> str:
 
 
 def _gh(*args: str) -> str:
-    return subprocess.run(["gh", *args], check=True, capture_output=True, text=True,
-                          encoding="utf-8", errors="replace").stdout
+    """Run gh and return its output with CR bytes kept.
+
+    Text mode would translate CRLF to LF and hide CRLF files from the
+    line-endings check, so the output is read as bytes and decoded here.
+    """
+    out = subprocess.run(["gh", *args], check=True, capture_output=True).stdout
+    return out.decode("utf-8", errors="replace")
 
 
 def repo_name_for(kb: dict, slug: str) -> str:
@@ -350,9 +358,16 @@ def main(argv: list[str] | None = None) -> int:
         if not args.repo:
             ap.error("--pr needs --repo OWNER/NAME")
         repo_name = repo_name_for(kb, args.repo)
-        diff_text = _gh("pr", "diff", str(args.pr), "--repo", args.repo)
-        view = json.loads(_gh("pr", "view", str(args.pr), "--repo", args.repo,
-                              "--json", "headRefOid,title"))
+        try:
+            diff_text = _gh("pr", "diff", str(args.pr), "--repo", args.repo)
+            view = json.loads(_gh("pr", "view", str(args.pr), "--repo", args.repo,
+                                  "--json", "headRefOid,title"))
+        except (OSError, subprocess.CalledProcessError) as e:
+            err = getattr(e, "stderr", None) or b""
+            msg = err.decode("utf-8", errors="replace").strip().splitlines()
+            print(f"pr_check: gh failed for {args.repo}#{args.pr}: {msg[-1] if msg else e}",
+                  file=sys.stderr)
+            return 2
         head_sha = view["headRefOid"]
         label = f"{args.repo}#{args.pr} at {head_sha[:7]}: {view['title']}"
     elif args.diff:
@@ -364,7 +379,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.diff == "-":
             diff_text = sys.stdin.buffer.read().decode("utf-8", errors="replace")
         else:
-            diff_text = Path(args.diff).read_bytes().decode("utf-8", errors="replace")
+            try:
+                diff_text = Path(args.diff).read_bytes().decode("utf-8", errors="replace")
+            except OSError as e:
+                print(f"pr_check: cannot read --diff {args.diff}: {e.strerror}", file=sys.stderr)
+                return 2
         label = args.diff
     else:
         ap.error("give --repo and --pr, or --diff and --repo-name, or --list")

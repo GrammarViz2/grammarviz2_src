@@ -26,6 +26,11 @@ master cannot be mistaken for the released jar.
   could not be reproduced: dutch_power 6.5 s off and 3.0 s at 256 MiB, where 3.0.7 and master
   measure 0.46 s and 0.21 s. The speedup is about the same (2.2×), and the discords are the
   same. The program behind the old values was not committed.
+- **`RCode/paperworks/run_anomaly.sh` and `run_sampling.sh` pass `-i`.** Their 70 commands gave
+  the input file as `-d`, which GrammarVizAnomaly renamed to `-i` (`--data`) in September 2015
+  (02fdb7e), before the first release; every command has failed since. The other options they
+  pass (`-alg`, `-n`, `-w`, `-p`, `-a`, `-b`, `--subsample`, `--strategy`) are current. The
+  scripts still name the fat jar `grammarviz2-0.0.1-SNAPSHOT-jar-with-dependencies.jar`.
 
 ### Fixed
 - **The Options dialog shows the session's output names.** It loaded only the rule-density

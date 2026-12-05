@@ -6,8 +6,9 @@ import net.seninp.grammarviz.session.UserSession;
 
 /**
  * The options pane shows the session's four output names, and saving writes back what it shows.
- * Before, it loaded only the rule-density name, so Save replaced the other three with whatever the
- * fields held: empty text on the first open, or the last session's names.
+ * Before, it loaded only the rule-density name. The fields are static, so the other three kept the
+ * text last typed into them, even after Cancel (empty text on the first open), and Save wrote that
+ * text into the session.
  */
 public class TestOptionsOutputNames {
 

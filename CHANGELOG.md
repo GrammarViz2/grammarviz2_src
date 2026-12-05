@@ -29,10 +29,14 @@ master cannot be mistaken for the released jar.
 
 ### Fixed
 - **The Options dialog shows the session's output names.** It loaded only the rule-density
-  file name; the grammar file, anomalies file and charts folder fields showed empty text on
-  the first open, or the names from the previous session, and Save wrote those back. It now
-  loads all four. No result changes: of the four names only the rule-density file is read
-  anywhere, by the chart panel; the other three appear only in the dialog's log line.
+  file name. The grammar file, anomalies file and charts folder fields kept the text last typed
+  into them, even after Cancel (empty text on the first open), and Save wrote that text into the
+  session. It now loads all four. No result changes: of the four names only the rule-density
+  file is used, by the chart panel. The grammar file name reaches `GrammarVizModel.processData`,
+  which ignores it; the anomalies and charts names appear only in the dialog's log line.
+- **The inference log line shows the settings it names.** Since 2014 the "running inference
+  with settings" line printed the sliding-window flag in place of the SAX window, PAA,
+  alphabet, numerosity reduction, threshold and grammar file name. It now prints each value.
 - **RRA compares flat spans (GV-26).** RRA computed a span's standard deviation with the
   one-pass formula sqrt((n·Σx² − (Σx)²) / n²). On a constant span whose value is not exactly
   representable, such as asys40's 168-point flatline at 30.4, rounding made the radicand

@@ -2,7 +2,6 @@ package net.seninp.grammarviz.view;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
-import java.lang.reflect.Field;
 import java.text.ParseException;
 import javax.swing.JFormattedTextField;
 import javax.swing.JTextField;
@@ -101,29 +100,16 @@ public class TestOptionsThreshold {
     assertEquals(0.001, pane.getNormalizationThreshold(), 0.0);
   }
 
-  /** Sets one of the pane's output-name fields, which the pane does not load from a session. */
-  private static void setOutputField(String name, String text) {
-    try {
-      Field f = GrammarvizOptionsPane.class.getDeclaredField(name);
-      f.setAccessible(true);
-      ((JTextField) f.get(null)).setText(text);
-    }
-    catch (ReflectiveOperationException e) {
-      throw new AssertionError(e);
-    }
-  }
-
   /** A pane whose seven saved values all differ from a new session's defaults. */
   private static GrammarvizOptionsPane paneWithNonDefaults() {
     UserSession shown = new UserSession();
     shown.countStrategy = CoverageCountStrategy.LEVEL;
     shown.giAlgorithm = GIAlgorithm.SEQUITUR;
     shown.ruleDensityOutputFileName = "density.txt";
-    GrammarvizOptionsPane pane = new GrammarvizOptionsPane(shown);
-    setOutputField("outputGrammarFileName", "grammar.txt");
-    setOutputField("outputAnomalyFileName", "anomalies.txt");
-    setOutputField("outputChartsFolderName", "charts");
-    return pane;
+    shown.grammarOutputFileName = "grammar.txt";
+    shown.anomaliesOutputFileName = "anomalies.txt";
+    shown.chartsSaveFolder = "charts";
+    return new GrammarvizOptionsPane(shown);
   }
 
   @Test

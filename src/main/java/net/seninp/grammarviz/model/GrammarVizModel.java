@@ -165,7 +165,7 @@ public class GrammarVizModel {
         data.add(value);
         lineCounter++;
         // break the load if needed
-        if ((loadLimit > 0) && (lineCounter > loadLimit)) {
+        if ((loadLimit > 0) && (lineCounter >= loadLimit)) {
           break;
         }
       }

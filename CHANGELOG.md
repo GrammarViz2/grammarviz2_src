@@ -36,6 +36,23 @@ master cannot be mistaken for the released jar.
   scripts still name the fat jar `grammarviz2-0.0.1-SNAPSHOT-jar-with-dependencies.jar`.
 
 ### Fixed
+- **The GUI row limit loads that many points (GV-22).** A row limit of N loaded N + 1 points:
+  the loader added a value, then stopped only once the count exceeded N. It now stops at N, as
+  jmotif-sax `TSProcessor.readTS` does for the CLI. The off-by-one dates from the first GUI
+  loader (1f9eabc, August 2014) and is in every release. **Results change** for GUI sessions
+  that set a row limit: the series is one point shorter (on `ecg0606_1.csv`, limit 1000 loads
+  1,000 points, not 1,001), and so are the grammar, the rules and the anomalies computed from
+  it. A blank or 0 limit, or one at least the file's length, loads the whole file as before.
+  Skipped non-numeric rows do not count toward the limit. The CLI is not affected.
+- **The periodicity table lists every rule after Prune rules (GV-5).** Pruning keeps the rules'
+  original numbers, so they have gaps, but the table looked rules up by number 0 to size − 1 and
+  silently left out every rule numbered size or higher. On `ecg0606_1.csv` (Sequitur, window
+  170, PAA 4, alphabet 4) it showed 1 of the 3 pruned rules; over 48 settings (both algorithms,
+  windows 60 to 250, PAA 3 to 6, alphabet 3 and 4) it showed 99 of 269. It now iterates the
+  rules, as the rules table does. The lookup dates from the table's first version (1f9eabc,
+  August 2014); the loop that skips the missing numbers came in e1cb91e (June 2015), before
+  grammarviz2-1.0.0. The rules table probed numbers until it had found every rule; it now
+  iterates them too, with the same rows. Before pruning, both tables are unchanged.
 - **The Options dialog shows the session's output names.** It loaded only the rule-density
   file name. The grammar file, anomalies file and charts folder fields kept the text last typed
   into them, even after Cancel (empty text on the first open), and Save wrote that text into the

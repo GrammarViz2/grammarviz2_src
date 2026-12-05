@@ -1,6 +1,7 @@
 package net.seninp.grammarviz.model;
 
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -120,6 +121,29 @@ public class TestGrammarVizModelLoad {
     load(file("empty.txt", ""), "");
     assertNull(lastSeries());
     assertTrue(modelHasNoData());
+  }
+
+  /** A row limit of N loads N numbers (audit GV-22: it loaded N + 1); 0 or blank loads all. */
+  @Test
+  public void rowLimitLoadsThatManyPoints() throws Exception {
+    String five = file("five.txt", "1.0\n2.0\n3.0\n4.0\n5.0\n");
+    String[] limits = { "1", "2", "4", "5", "6", "0", "" };
+    int[] expected = { 1, 2, 4, 5, 5, 5, 5 };
+    for (int i = 0; i < limits.length; i++) {
+      series.clear();
+      load(five, limits[i]);
+      assertEquals("limit \"" + limits[i] + "\"", expected[i], lastSeries().length);
+    }
+    series.clear();
+    load(five, "2");
+    assertArrayEquals(new double[] { 1, 2 }, lastSeries(), 0.0);
+  }
+
+  /** Skipped rows do not count toward the row limit. */
+  @Test
+  public void rowLimitCountsNumericRowsOnly() throws Exception {
+    load(file("hdr.txt", "value\n1.0\n2.0\n\n3.0\n4.0\n5.0\n"), "3");
+    assertArrayEquals(new double[] { 1, 2, 3 }, lastSeries(), 0.0);
   }
 
   @Test

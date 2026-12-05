@@ -50,10 +50,11 @@ master cannot be mistaken for the released jar.
   series length (`the grid visits window sizes up to 3000, which exceeds the series length
   2299`, `--subsample 1.0E-9 keeps 0 of the 2299 points`). The grid checks run in the order of
   jMotif/GI's `GridBoundariesValidator` (RulePrunerPrinter's `-b`), so a grid with two faults
-  gets the same line from both, and their messages and the `--subsample` message are GI's. The two window-versus-series messages
-  are GrammarViz's own; GI has no such check. BRUTEFORCE, HOTSAX, RRA and RRAPRUNED check `-w`
-  against the series the same way (`the window size 3000 exceeds the series length 2299`);
-  before, they ended in `SAXException` or, in BRUTEFORCE, a `RuntimeException`. **Some grids
+  gets the same line from both, and their messages and the `--subsample` message are GI's.
+  The two window-versus-series messages are GrammarViz's own; GI has no such check.
+  BRUTEFORCE, HOTSAX, RRA and RRAPRUNED check `-w` against the series the same way
+  (`the window size 3000 exceeds the series length 2299`); before, they ended in
+  `SAXException` or, in BRUTEFORCE, a `RuntimeException`. **Some grids
   that ran now fail:** a window minimum of 0, 1 or below (`0 20 10 2 4 1 3 5 1`) used to run
   on the windows of at least 2 that the grid visits, because the PAA loop skipped the others.
   A grid in which every PAA size exceeds every window size never samples a point, so it used
@@ -79,10 +80,11 @@ master cannot be mistaken for the released jar.
   not a number ended the action with a `NumberFormatException` on the event thread, after the
   fields read before it had been saved in the session. The view now shows a message
   (`window size must be an integer >= 1, got "abc"`) and keeps the session's settings. It
-  refuses only values with which Process data failed before: a window below 1 (SAX fails with
-  a sliding window, and the rule-length histogram divides by the window), a negative PAA size,
-  and an alphabet size outside 2..20. Window 1, PAA 0 and any number as a cluster threshold
-  are accepted, as before. Leading and trailing spaces in the SAX fields are now accepted.
+  refuses only values with which Process data or the rule-length histogram failed before: a
+  window below 1 (SAX fails with a sliding window; with chunking, Process data runs but the
+  histogram divides by the window), a negative PAA size, and an alphabet size outside 2..20.
+  Window 1, PAA 0 and any number as a cluster threshold are accepted, as before. Leading and
+  trailing spaces in the SAX fields are now accepted.
 - **CLI tests kill their child JVMs.** `TestCliOptionsExit` killed the child when `waitFor`
   timed out but not when the test's own timeout interrupted the wait, and
   `TestCliThresholdExit` killed it in neither case, so a hanging CLI outlived the build. Both

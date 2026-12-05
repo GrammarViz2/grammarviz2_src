@@ -28,7 +28,10 @@ master cannot be mistaken for the released jar.
   same. The program behind the old values was not committed.
 - **`RCode/paperworks/run_anomaly.sh` and `run_sampling.sh` pass `-i`.** Their 70 commands gave
   the input file as `-d`, which GrammarVizAnomaly renamed to `-i` (`--data`) in September 2015
-  (02fdb7e), before the first release; every command has failed since. The other options they
+  (02fdb7e), two weeks after the scripts were added and before grammarviz2-1.0.0 (2021), the
+  first release that contains them; every command has failed since. (Correction, 2026-12-05:
+  this entry said "before the first release", but the EDBT'15 release, tag 1.0 of March 2015,
+  predates the rename; it has no scripts.) The other options they
   pass (`-alg`, `-n`, `-w`, `-p`, `-a`, `-b`, `--subsample`, `--strategy`) are current. The
   scripts still name the fat jar `grammarviz2-0.0.1-SNAPSHOT-jar-with-dependencies.jar`.
 

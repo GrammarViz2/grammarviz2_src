@@ -1,0 +1,55 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 5390135..c899f92 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -4,4 +4,5 @@ jobs:
+   b:
+     runs-on: ubuntu-latest
+     steps:
+-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
++      - uses: actions/checkout@v7
++      - uses: actions/setup-python@v6
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index b7f9dc9..718678e 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -2,4 +2,4 @@
+ 
+ ## Unreleased
+ 
+--- old dashes line
++- The log line printed the wrong flag since 2014 (GV-99).
+diff --git a/data/moved_before.txt b/data/moved_after.txt
+similarity index 100%
+rename from data/moved_before.txt
+rename to data/moved_after.txt
+diff --git a/data/shot.png b/data/shot.png
+new file mode 100644
+index 0000000..45a21f1
+Binary files /dev/null and b/data/shot.png differ
+diff --git a/src/main/java/x/A.java b/src/main/java/x/A.java
+index 9ea5b24..f4f39e0 100644
+--- a/src/main/java/x/A.java
++++ b/src/main/java/x/A.java
+@@ -1,5 +1,5 @@
+ class A {
+   int f() {
+-    return 1;
++    return 2;
+   }
+ }
+diff --git a/tools/old.txt b/tools/old.txt
+deleted file mode 100644
+index 3367afd..0000000
+--- a/tools/old.txt
++++ /dev/null
+@@ -1 +0,0 @@
+-old
+diff --git a/tools/run.sh b/tools/run.sh
+new file mode 100644
+index 0000000..2233526
+--- /dev/null
++++ b/tools/run.sh
+@@ -0,0 +1,2 @@
++#!/bin/sh
++while read -r r; do echo "$r"; done < list.txt

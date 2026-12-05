@@ -172,6 +172,22 @@ public class GrammarVizAnomaly {
       double[] series = tp.readTS(GrammarVizAnomalyParameters.IN_FILE, 0);
       LOGGER.info("read " + series.length + " points from " + GrammarVizAnomalyParameters.IN_FILE);
 
+      // check the window sizes against the series before any work
+      try {
+        if (AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)
+            || AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
+          checkGridFitsSeries(toBoundaries(GrammarVizAnomalyParameters.GRID_BOUNDARIES),
+              series.length, GrammarVizAnomalyParameters.SUBSAMPLING_FRACTION);
+        }
+        else {
+          checkWindowFitsSeries(GrammarVizAnomalyParameters.SAX_WINDOW_SIZE, series.length);
+        }
+      }
+      catch (IllegalArgumentException e) {
+        System.err.println(e.getMessage());
+        System.exit(1);
+      }
+
       // switch logic according to the algorithm selection
       //
       if (AnomalyAlgorithm.BRUTEFORCE.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
@@ -1032,8 +1048,9 @@ public class GrammarVizAnomaly {
 
   /**
    * Converts a param string to boundaries array and checks that the grid it describes can be
-   * sampled: every step is positive, no minimum exceeds its maximum, and every alphabet size the
-   * grid visits is in 2..20, the range NormalAlphabet supports. The maxima are exclusive.
+   * sampled: every step is positive, every minimum is below its maximum, the window minimum is at
+   * least 2, the PAA minimum at least 1, and every alphabet size the grid visits is in 2..20, the
+   * range NormalAlphabet supports. The maxima are exclusive.
    * 
    * @param str nine whitespace-separated integers, Wmin Wmax Wstep Pmin Pmax Pstep Amin Amax Astep.
    * @return the nine integers.
@@ -1060,6 +1077,8 @@ public class GrammarVizAnomaly {
       }
     }
     String[] names = { "window", "PAA", "alphabet" };
+    // the same checks, in the same order, as jMotif/GI's GridBoundariesValidator
+    int[] lowest = { 2, 1 };
     for (int k = 0; k < 3; k++) {
       int min = res[3 * k];
       int max = res[3 * k + 1];
@@ -1069,22 +1088,94 @@ public class GrammarVizAnomaly {
         throw new IllegalArgumentException(
             "the " + names[k] + " step must be positive, got " + step + ": \"" + str + "\"");
       }
+      // the alphabet's lower bound is checked below, with its upper bound
+      if (k < 2 && min < lowest[k]) {
+        throw new IllegalArgumentException("the " + names[k] + " minimum must be at least "
+            + lowest[k] + ", got " + min + ": \"" + str + "\"");
+      }
       if (min > max) {
         throw new IllegalArgumentException("the " + names[k] + " minimum " + min
             + " exceeds its maximum " + max + ": \"" + str + "\"");
       }
-    }
-    int aMin = res[6];
-    int aMax = res[7];
-    int aStep = res[8];
-    if (aMin < aMax) {
-      int aLast = aMin + (aMax - 1 - aMin) / aStep * aStep;
-      if (aMin < 2 || aLast > 20) {
-        throw new IllegalArgumentException("the grid visits alphabet sizes " + aMin + ".." + aLast
-            + ", outside 2..20, the range NormalAlphabet supports: \"" + str + "\"");
+      if (min == max) {
+        // the grid loops stop before the maximum, so they would visit no point at all
+        throw new IllegalArgumentException("the " + names[k] + " minimum " + min
+            + " equals its maximum, which is exclusive, so the grid is empty: \"" + str + "\"");
       }
     }
+    int aMin = res[6];
+    int aLast = lastVisited(aMin, res[7], res[8]);
+    if (aMin < 2 || aLast > 20) {
+      throw new IllegalArgumentException("the grid visits alphabet sizes " + aMin + ".." + aLast
+          + ", outside 2..20, the range NormalAlphabet supports: \"" + str + "\"");
+    }
     return res;
+  }
+
+  /**
+   * The last value a grid loop {@code for (v = min; v < max; v += step)} visits.
+   *
+   * @param min the minimum, below max.
+   * @param max the exclusive maximum.
+   * @param step the step, positive.
+   * @return the largest value visited.
+   */
+  private static int lastVisited(int min, int max, int step) {
+    return min + (max - 1 - min) / step * step;
+  }
+
+  /**
+   * The number of points the parameters are sampled on: the whole series, or the first
+   * round(length * fraction) points with --subsample.
+   *
+   * @param seriesLength the length of the series.
+   * @param fraction the --subsample fraction, NaN if not set.
+   * @return the sample length.
+   */
+  static int sampleLength(int seriesLength, double fraction) {
+    if (Double.isNaN(fraction)) {
+      return seriesLength;
+    }
+    return (int) Math.round(seriesLength * fraction);
+  }
+
+  /**
+   * Checks the sampling grid against the loaded series: --subsample must keep at least one
+   * point, and no window the grid visits may be longer than the sample.
+   *
+   * @param bounds the grid, as {@link #toBoundaries(String)} returns it.
+   * @param seriesLength the length of the series.
+   * @param fraction the --subsample fraction, NaN if not set.
+   * @throws IllegalArgumentException if the sample is empty or a window does not fit it.
+   */
+  static void checkGridFitsSeries(int[] bounds, int seriesLength, double fraction) {
+    int sample = sampleLength(seriesLength, fraction);
+    if (sample == 0) {
+      throw new IllegalArgumentException(
+          "--subsample " + fraction + " keeps 0 of the " + seriesLength + " points");
+    }
+    int wLast = lastVisited(bounds[0], bounds[1], bounds[2]);
+    if (wLast > sample) {
+      String of = Double.isNaN(fraction) ? "the series length " + seriesLength
+          : "the " + sample + (sample == 1 ? " point" : " points") + " --subsample " + fraction
+              + " keeps of " + seriesLength;
+      throw new IllegalArgumentException(
+          "the grid visits window sizes up to " + wLast + ", which exceeds " + of);
+    }
+  }
+
+  /**
+   * Checks the sliding window of BRUTEFORCE, HOTSAX, RRA and RRAPRUNED against the loaded series.
+   *
+   * @param window the -w window size.
+   * @param seriesLength the length of the series.
+   * @throws IllegalArgumentException if the window is longer than the series.
+   */
+  static void checkWindowFitsSeries(int window, int seriesLength) {
+    if (window > seriesLength) {
+      throw new IllegalArgumentException(
+          "the window size " + window + " exceeds the series length " + seriesLength);
+    }
   }
 
   /**

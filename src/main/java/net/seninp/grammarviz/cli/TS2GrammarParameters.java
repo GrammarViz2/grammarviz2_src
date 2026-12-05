@@ -21,11 +21,13 @@ public class TS2GrammarParameters {
   public boolean help;
 
   // dataset
-  @Parameter(names = { "--data_in", "-d" }, description = "The input file name")
+  @Parameter(names = { "--data_in", "-d" }, description = "The input file name",
+      required = true)
   public static String IN_FILE;
 
   // output
-  @Parameter(names = { "--data_out", "-o" }, description = "The output file name")
+  @Parameter(names = { "--data_out", "-o" }, description = "The output file name",
+      required = true)
   public static String OUT_FILE;
 
   // discretization parameters

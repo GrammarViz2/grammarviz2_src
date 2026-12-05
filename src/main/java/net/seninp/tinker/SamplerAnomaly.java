@@ -49,6 +49,10 @@ public class SamplerAnomaly {
       else {
         
         jct.parse(args);
+        if (params.help) {
+          jct.usage();
+          return;
+        }
         // get params printed
 
         StringBuffer sb = new StringBuffer(1024);

@@ -155,8 +155,15 @@ public class GrammarVizAnomaly {
       // check the sampling parameters before reading the data
       if (AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)
           || AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
-        toBoundaries(GrammarVizAnomalyParameters.GRID_BOUNDARIES);
-        checkSubsamplingFraction(GrammarVizAnomalyParameters.SUBSAMPLING_FRACTION);
+        try {
+          toBoundaries(GrammarVizAnomalyParameters.GRID_BOUNDARIES);
+          checkSubsamplingFraction(GrammarVizAnomalyParameters.SUBSAMPLING_FRACTION);
+        }
+        catch (IllegalArgumentException e) {
+          // a bad -b or --subsample: print the reason, not a stack trace
+          System.err.println(e.getMessage());
+          System.exit(1);
+        }
       }
 
       // read the file

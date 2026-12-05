@@ -14,7 +14,7 @@ import java.util.List;
 public class TS2GrammarParameters {
 
   // general setup
-  @Parameter
+  @Parameter(validateWith = UnknownArgumentValidator.class)
   public List<String> parameters = new ArrayList<>();
 
   @Parameter(names = { "--help", "-h" }, help = true)

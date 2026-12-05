@@ -34,28 +34,20 @@ public class GrammarvizRulesTableModel extends GrammarvizRulesTableDataModel {
   public void update(GrammarRules grammarRules) {
     rows.clear();
     if (!(null == grammarRules)) {
-      // TODO: it breaks here assuming the sequential order of rules... see Issue #23
-      //
-      int ruleCounter = 0;
-      int rulesInTable = 0;
-      while (rulesInTable < grammarRules.size()) {
-        GrammarRuleRecord rule = grammarRules.get(ruleCounter);
-        if (null != rule) {
-          Object[] item = new Object[getColumnCount() + 1];
-          int nColumn = 0;
-          item[nColumn++] = rule.ruleNumber();
-          item[nColumn++] = rule.getRuleLevel();
-          item[nColumn++] = rule.getOccurrences().size();
-          item[nColumn++] = rule.getRuleString();
-          item[nColumn++] = rule.getExpandedRuleString();
-          item[nColumn++] = rule.getRuleUseFrequency();
-          item[nColumn++] = rule.getMeanLength();
-          item[nColumn++] = rule.minMaxLengthAsString();
-          // item[nColumn++] = saxContainerList.get(rowIndex).getOccurenceIndexes();
-          rows.add(item);
-          rulesInTable++;
-        }
-        ruleCounter++;
+      // after 'Prune rules' the rule numbers have gaps, so iterate the rules, not 0..size-1
+      for (GrammarRuleRecord rule : grammarRules) {
+        Object[] item = new Object[getColumnCount() + 1];
+        int nColumn = 0;
+        item[nColumn++] = rule.ruleNumber();
+        item[nColumn++] = rule.getRuleLevel();
+        item[nColumn++] = rule.getOccurrences().size();
+        item[nColumn++] = rule.getRuleString();
+        item[nColumn++] = rule.getExpandedRuleString();
+        item[nColumn++] = rule.getRuleUseFrequency();
+        item[nColumn++] = rule.getMeanLength();
+        item[nColumn++] = rule.minMaxLengthAsString();
+        // item[nColumn++] = saxContainerList.get(rowIndex).getOccurenceIndexes();
+        rows.add(item);
       }
     }
 

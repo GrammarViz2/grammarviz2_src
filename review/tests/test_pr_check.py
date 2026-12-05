@@ -214,6 +214,27 @@ class DiffParserTest(unittest.TestCase):
         self.assertNotIn("CI-8", {h.check_id for h in hits})
 
 
+class WrappedProseTest(unittest.TestCase):
+    """A claim wrapped over two changelog lines is found once, at its first line."""
+
+    def test_claim_across_a_line_break(self):
+        diff = ("diff --git a/CHANGELOG.md b/CHANGELOG.md\n--- a/CHANGELOG.md\n"
+                "+++ b/CHANGELOG.md\n@@ -1,0 +1,3 @@\n"
+                "+- Unknown options: since the tools were\n"
+                "+  added, every argument went to a list.\n"
+                "+  The tools now reject them.\n")
+        hits, _, _ = pc.evaluate(KB, pc.parse_diff(diff), "jmotif-sax")
+        self.assertEqual([(h.check_id, h.line) for h in hits if h.check_id == "DATING-2"],
+                         [("DATING-2", 1)])
+
+    def test_code_is_not_joined(self):
+        diff = ("diff --git a/src/main/java/A.java b/src/main/java/A.java\n"
+                "--- a/src/main/java/A.java\n+++ b/src/main/java/A.java\n@@ -1,0 +1,2 @@\n"
+                "+  @Parameter(names = { \"-d\" }, required =\n+      true)\n")
+        hits, _, _ = pc.evaluate(KB, pc.parse_diff(diff), "jmotif-sax")
+        self.assertFalse([h for h in hits if h.check_id == "CLI-5"])
+
+
 class CommandLineTest(unittest.TestCase):
     def run_main(self, *args):
         out = io.StringIO()

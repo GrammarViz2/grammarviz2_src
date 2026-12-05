@@ -27,6 +27,8 @@ DEFAULT_CHECKS = Path(__file__).resolve().parent.parent / "review" / "checks.tom
 ON_VALUES = ("added-lines", "paths", "whole-file", "line-endings")
 KINDS = ("auto", "manual")
 MAX_TEXT = 120
+# Files whose added lines are matched across one line break as well.
+PROSE_SUFFIXES = (".md", ".Rd", ".rst", ".txt", "NEWS")
 
 
 @dataclass
@@ -187,10 +189,18 @@ def run_auto(check: dict, files: list[FileDiff], whole_file) -> tuple[list[Hit],
             if f.status != "deleted" and rx.search(f.path):
                 hits.append(Hit(check["id"], f.path, None, f.status))
         elif on == "added-lines":
-            for n, text in f.added:
-                m = rx.search(text.rstrip("\r"))
+            lines = [(n, t.rstrip("\r")) for n, t in f.added]
+            prose = f.path.endswith(PROSE_SUFFIXES)
+            for i, (n, text) in enumerate(lines):
+                m = rx.search(text)
+                if not m and prose and i + 1 < len(lines) and lines[i + 1][0] == n + 1:
+                    # Prose wraps: "since the tools were / added" spans two lines.
+                    joined = text + " " + lines[i + 1][1].lstrip()
+                    m = rx.search(joined)
+                    if m and not (m.start() < len(text) < m.end()):
+                        m = None  # the match lies in the next line alone
                 if m:
-                    hits.append(Hit(check["id"], f.path, n, _clip(text.rstrip("\r"))))
+                    hits.append(Hit(check["id"], f.path, n, _clip(text)))
         elif on == "whole-file":
             if f.status == "deleted" or f.binary:
                 continue

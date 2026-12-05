@@ -14,6 +14,7 @@ import java.util.Random;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.beust.jcommander.JCommander;
+import com.beust.jcommander.ParameterException;
 import net.seninp.gi.GIAlgorithm;
 import net.seninp.gi.logic.GrammarRuleRecord;
 import net.seninp.gi.logic.GrammarRules;
@@ -77,8 +78,15 @@ public class GrammarVizAnomaly {
       jct.usage();
     }
     else {
-      
-      jct.parse(args);
+
+      try {
+        jct.parse(args);
+      }
+      catch (ParameterException e) {
+        // a bad argument such as --threshold 0: print the reason, not a stack trace
+        System.err.println(e.getMessage());
+        System.exit(1);
+      }
       if (params.help) {
         jct.usage();
         return;

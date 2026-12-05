@@ -7,6 +7,7 @@ import java.awt.event.ActionListener;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -69,32 +70,24 @@ class GrammarvizOptionsDialog extends JDialog implements ActionListener {
   public void actionPerformed(ActionEvent e) {
     if (OK_BUTTON_TEXT.equalsIgnoreCase(e.getActionCommand())) {
 
-      StringBuffer logStr = new StringBuffer("new params selected: ");
+      // saveValues checks the threshold before writing anything; on a bad value keep the
+      // dialog open and the session as it was, as GrammarvizGuesserDialog does
+      try {
+        this.optionPane.saveValues(this.session);
+      }
+      catch (IllegalArgumentException ex) {
+        JOptionPane.showMessageDialog(this, ex.getMessage(), "Invalid parameters",
+            JOptionPane.WARNING_MESSAGE);
+        return;
+      }
 
-      // collect settings
-      this.session.countStrategy = this.optionPane.getSelectedStrategyValue();
-      logStr.append("count strategy: ").append(this.optionPane.getSelectedStrategyValue());
-
-      this.session.giAlgorithm = this.optionPane.getSelectedAlgorithmValue();
-      logStr.append(", GI algorithm: ").append(this.optionPane.getSelectedAlgorithmValue());
-
-      this.session.normalizationThreshold = this.optionPane.getNormalizationThreshold();
-      logStr.append(", norm threshold: ").append(this.optionPane.getNormalizationThreshold());
-
-      // the output file names
-      this.session.grammarOutputFileName = this.optionPane.getGrammarOutputFileName();
-      logStr.append(", GI output: ").append(this.optionPane.getGrammarOutputFileName());
-
-      this.session.ruleDensityOutputFileName = this.optionPane.getRuleCoverageFileName();
-      logStr.append(", rule density output: ").append(this.optionPane.getRuleCoverageFileName());
-
-      this.session.anomaliesOutputFileName = this.optionPane.getAnomalyOutputFileName();
-      logStr.append(", anomalies output: ").append(this.optionPane.getAnomalyOutputFileName());
-
-      this.session.chartsSaveFolder = this.optionPane.getChartsFolderName();
-      logStr.append(", charts output: ").append(this.optionPane.getChartsFolderName());
-
-      LOGGER.info(logStr.toString());
+      LOGGER.info("new params selected: count strategy: " + this.session.countStrategy
+          + ", GI algorithm: " + this.session.giAlgorithm + ", norm threshold: "
+          + this.session.normalizationThreshold + ", GI output: "
+          + this.session.grammarOutputFileName + ", rule density output: "
+          + this.session.ruleDensityOutputFileName + ", anomalies output: "
+          + this.session.anomaliesOutputFileName + ", charts output: "
+          + this.session.chartsSaveFolder);
 
     }
     else if (CANCEL_BUTTON_TEXT.equalsIgnoreCase(e.getActionCommand())) {

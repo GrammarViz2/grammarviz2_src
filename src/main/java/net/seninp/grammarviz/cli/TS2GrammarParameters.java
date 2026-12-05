@@ -41,7 +41,8 @@ public class TS2GrammarParameters {
   @Parameter(names = "--strategy", description = "Numerosity reduction strategy")
   public static NumerosityReductionStrategy SAX_NR_STRATEGY = NumerosityReductionStrategy.NONE;
 
-  @Parameter(names = "--threshold", description = "Normalization threshold")
+  @Parameter(names = "--threshold", description = "Normalization threshold, > 0",
+      validateValueWith = NormalizationThresholdValidator.class)
   public static double SAX_NORM_THRESHOLD = 0.01;
 
   @Parameter(names = "--prune", description = "Pass to prune rules")

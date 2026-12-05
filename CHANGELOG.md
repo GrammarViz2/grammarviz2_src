@@ -71,6 +71,32 @@ master cannot be mistaken for the released jar.
   debug lines. The jar now carries an INFO configuration in the same console format
   (`src/assembly/logback.xml`, added by a custom assembly descriptor). The library jar on
   Maven Central still carries none. `-Dlogback.configurationFile=<file>` overrides it.
+- **The normalization threshold must be > 0.** Since the options were added (the GUI field in
+  1.0, the CLI options in 2015), `GrammarVizAnomaly`, `TS2SequiturGrammar`, the tinker tool
+  `SamplerAnomaly` and the GUI's Options dialog accepted any z-normalization threshold. At 0,
+  a negative value or NaN, jmotif-sax 2.0.3 divides a flat window by its standard deviation
+  of 0 and maps the NaN values to the letter `a`. On ecg0606 with 200 points of 0.5 inserted
+  at 1000 (window 100, PAA 4, alphabet 4) the window at 1050 became `aaaa` instead of `cccc`;
+  RRA's first discord, at 1005, had a nearest-neighbour distance of 0.110 at 0 and -0.01
+  where 0.01 gives 0.474, and at NaN the second discord moved from 419 to 1177. The CLIs
+  exited 0 with no warning. They now stop while parsing the arguments, print
+  `normalization threshold must be > 0, got 0.0` (the value given) without a stack trace, and
+  exit non-zero: `GrammarVizAnomaly` and `TS2SequiturGrammar` 1, `SamplerAnomaly` 255, the
+  codes their other parsing errors use. Their other parsing errors, such as
+  `--threshold abc`, now also print only the message. `TestCliThresholdExit` runs each CLI in
+  a child JVM and checks its stderr and exit code. The Options dialog shows the message,
+  stays open and saves nothing, so the session keeps its threshold; before, it saved the
+  value. `+Infinity` is still accepted. Passing 0 now fails; the defaults
+  (`GrammarVizAnomaly` and `TS2SequiturGrammar` 0.01, `SamplerAnomaly` 0.5, GUI 0.05) are
+  unchanged. The check matches jmotif-sax's pending rule (jMotif/SAX#46).
+- **The Options dialog reads the threshold as typed.** Since the field was added (1.0), it
+  used a US number format that rounded the text to 3 decimals when the field lost focus,
+  wrote 1000 as `1,000`, and read `1e-3` as 1 and `0,05` as 5. A threshold of 0.0005 or less
+  was saved as 0, and 0.0006 as 0.001, with no message; `Infinity` was reverted to the last
+  value. The field is now plain text, read with `Double.parseDouble`: 0.0005, 1000, `1e-3`
+  and `Infinity` are saved as typed, and text that is not a number, such as `0,05`, gets the
+  warning (`normalization threshold must be a number > 0, got "0,05"`). The field shows the
+  session's value with `Double.toString`, which reads back to the same value.
 
 ### Changed
 - **Library users no longer inherit Logback (GV-10).** `logback-classic` reached every project

@@ -5,6 +5,7 @@ import java.util.List;
 import com.beust.jcommander.Parameter;
 import net.seninp.gi.GIAlgorithm;
 import net.seninp.grammarviz.anomaly.AnomalyAlgorithm;
+import net.seninp.grammarviz.cli.NormalizationThresholdValidator;
 import net.seninp.jmotif.sax.NumerosityReductionStrategy;
 
 /**
@@ -47,7 +48,8 @@ public class GrammarVizAnomalyParameters {
   @Parameter(names = "--strategy", description = "Numerosity reduction strategy")
   public static NumerosityReductionStrategy SAX_NR_STRATEGY = NumerosityReductionStrategy.EXACT;
 
-  @Parameter(names = "--threshold", description = "Normalization threshold")
+  @Parameter(names = "--threshold", description = "Normalization threshold, > 0",
+      validateValueWith = NormalizationThresholdValidator.class)
   public static double SAX_NORM_THRESHOLD = 0.01;
 
   // the algorithms params

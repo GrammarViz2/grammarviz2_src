@@ -27,7 +27,7 @@ public class GrammarVizAnomalyParameters {
 
   // dataset
   //
-  @Parameter(names = { "--data", "-i" }, description = "The input file name")
+  @Parameter(names = { "--data", "-i" }, description = "The input file name", required = true)
   public static String IN_FILE;
 
   // output

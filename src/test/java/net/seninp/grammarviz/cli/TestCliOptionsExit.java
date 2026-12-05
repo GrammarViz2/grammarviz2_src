@@ -18,14 +18,21 @@ import net.seninp.grammarviz.GrammarVizAnomaly;
 import net.seninp.tinker.SamplerAnomaly;
 
 /**
- * Runs each CLI in a child JVM: an unknown option, and in GrammarVizAnomaly a bad -b or
- * --subsample, prints one message line with no stack trace, exits with the code of the CLI's
- * other parsing errors and writes nothing. Each bad run would succeed without the bad argument;
+ * Runs each CLI in a child JVM: an unknown option, a missing -i, -d or -o, an unusable output
+ * directory, and in GrammarVizAnomaly a bad -b or --subsample or a window longer than the series,
+ * prints one message line with no stack trace, exits with the code of the CLI's other parsing
+ * errors and writes nothing. Each bad run would succeed without the bad argument;
  * before, the unknown option was ignored (exit 0) and -b and --subsample ended in a stack trace.
  */
 public class TestCliOptionsExit {
 
   private static final String DATA = "data/ecg0606_1.csv";
+
+  private static final String REQUIRED_INPUT = "The following option is required: [--data | -i]";
+  private static final String REQUIRED_DATA_IN =
+      "The following option is required: [--data_in | -d]";
+  private static final String REQUIRED_DATA_OUT =
+      "The following option is required: [--data_out | -o]";
 
   /** The child's exit code, stdout and stderr lines. */
   private static final class Result {
@@ -55,7 +62,16 @@ public class TestCliOptionsExit {
       pb.environment().remove("JAVA_TOOL_OPTIONS");
       pb.environment().remove("JDK_JAVA_OPTIONS");
       Process p = pb.start();
-      if (!p.waitFor(60, TimeUnit.SECONDS)) {
+      boolean exited;
+      try {
+        exited = p.waitFor(60, TimeUnit.SECONDS);
+      }
+      catch (InterruptedException e) {
+        // the test's own timeout interrupts the wait: kill the child here too
+        p.destroyForcibly();
+        throw e;
+      }
+      if (!exited) {
         // kill the child, which would otherwise outlive the test and the build
         p.destroyForcibly().waitFor();
         fail(mainClass.getSimpleName() + " did not exit within 60 s");
@@ -105,6 +121,68 @@ public class TestCliOptionsExit {
       assertEquals(c[0], 1, r.exitCode);
       assertEmpty(dir);
     }
+  }
+
+  @Test(timeout = 120000)
+  public void grammarVizAnomalyRejectsGridsAndWindowsThatCannotRunAndExits1() throws Exception {
+    String[][] cases = {
+        // GV-2: before, ArrayIndexOutOfBoundsException, exit 1
+        { "the PAA minimum must be at least 1, got 0: \"100 120 10 0 2 1 3 5 1\"", "-alg",
+            "RRASAMPLED", "-b", "100 120 10 0 2 1 3 5 1" },
+        // before, "no valid parameter samples" logged and exit 0
+        { "the window minimum 100 equals its maximum, which is exclusive, so the grid is empty:"
+            + " \"100 100 10 4 4 1 3 3 1\"", "-alg", "RRASAMPLED", "-b",
+            "100 100 10 4 4 1 3 3 1" },
+        { "the window minimum must be at least 2, got -10: \"-10 20 10 2 4 1 3 5 1\"", "-alg",
+            "EXPERIMENT", "-b", "-10 20 10 2 4 1 3 5 1" },
+        // checked after reading the 2,299 points; before, SAXException or RuntimeException
+        { "the grid visits window sizes up to 3000, which exceeds the series length 2299",
+            "-alg", "RRASAMPLED", "-b", "3000 3010 10 4 6 1 3 5 1" },
+        { "--subsample 1.0E-9 keeps 0 of the 2299 points", "-alg", "RRASAMPLED", "-b",
+            "100 120 10 4 6 1 3 5 1", "--subsample", "1e-9" },
+        { "the window size 3000 exceeds the series length 2299", "-alg", "RRA", "-w", "3000" },
+        { "the window size 3000 exceeds the series length 2299", "-alg", "BRUTEFORCE", "-w",
+            "3000" } };
+    for (String[] c : cases) {
+      Path dir = Files.createTempDirectory("cli-options");
+      List<String> args = new ArrayList<>(
+          Arrays.asList("-i", DATA, "-o", dir.resolve("out").toString(), "-n", "1"));
+      args.addAll(Arrays.asList(c).subList(1, c.length));
+      Result r = run(GrammarVizAnomaly.class, args.toArray(new String[0]));
+      assertMessageOnly(r, c[0]);
+      assertEquals(c[0], 1, r.exitCode);
+      assertEmpty(dir);
+    }
+  }
+
+  @Test(timeout = 120000)
+  public void missingInputOrOutputOptionsPrintTheMessageAndExit1() throws Exception {
+    // GV-9: before, a NullPointerException stack trace
+    Result r = run(GrammarVizAnomaly.class, "-alg", "RRA", "-w", "100", "-p", "4", "-a", "4");
+    assertMessageOnly(r, REQUIRED_INPUT);
+    assertEquals(1, r.exitCode);
+    Path dir = Files.createTempDirectory("cli-options");
+    String out = dir.resolve("out.txt").toString();
+    r = run(TS2SequiturGrammar.class, "-o", out, "-w", "100", "-p", "4", "-a", "4");
+    assertMessageOnly(r, REQUIRED_DATA_IN);
+    assertEquals(1, r.exitCode);
+    r = run(TS2SequiturGrammar.class, "-d", DATA, "-w", "100", "-p", "4", "-a", "4");
+    assertMessageOnly(r, REQUIRED_DATA_OUT);
+    assertEquals(1, r.exitCode);
+    assertEmpty(dir);
+  }
+
+  @Test(timeout = 120000)
+  public void ts2SequiturGrammarRejectsAMissingOutputDirectoryAndExits1() throws Exception {
+    // GV-9: before, RulesWriter logged the FileNotFoundException and the CLI exited 0
+    Path dir = Files.createTempDirectory("cli-options");
+    String out = dir.resolve("missing").resolve("out.txt").toString();
+    Result r = run(TS2SequiturGrammar.class, "-d", DATA, "-o", out, "-w", "100", "-p", "4", "-a",
+        "4");
+    assertMessageOnly(r, "cannot write the output file " + out + ": the directory "
+        + dir.resolve("missing") + " does not exist");
+    assertEquals(1, r.exitCode);
+    assertEmpty(dir);
   }
 
   @Test(timeout = 120000)

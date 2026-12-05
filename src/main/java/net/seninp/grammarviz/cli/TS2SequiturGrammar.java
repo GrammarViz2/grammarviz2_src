@@ -15,7 +15,9 @@ import net.seninp.jmotif.sax.parallel.ParallelSAXImplementation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 
 /**
  * CLI for SAX + Sequitur rules production and pruning.
@@ -83,8 +85,35 @@ public class TS2SequiturGrammar {
       jct.usage();
       return false;
     }
+    checkOutputFile(TS2GrammarParameters.OUT_FILE);
     logParams();
     return true;
+  }
+
+  /**
+   * Checks, before the data are read, that the output file can be created: RulesWriter logs a
+   * failed write and returns, so the CLI would otherwise exit 0 without an output.
+   *
+   * @param outFile the -o file name.
+   * @throws ParameterException if the file is a directory or its directory does not exist or is
+   *     not writable.
+   */
+  static void checkOutputFile(String outFile) {
+    File file = new File(outFile).getAbsoluteFile();
+    File dir = file.getParentFile();
+    String reason = null;
+    if (file.isDirectory()) {
+      reason = "it is a directory";
+    }
+    else if (dir == null || !dir.isDirectory()) {
+      reason = "the directory " + dir + " does not exist";
+    }
+    else if (!Files.isWritable(dir.toPath())) {
+      reason = "the directory " + dir + " is not writable";
+    }
+    if (reason != null) {
+      throw new ParameterException("cannot write the output file " + outFile + ": " + reason);
+    }
   }
 
   private static void logParams() {

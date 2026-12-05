@@ -982,11 +982,19 @@ public class GrammarVizView implements GrammarVizListener, ActionListener {
     else if (PROCESS_DATA.equalsIgnoreCase(command)) {
       log(Level.INFO, "process data action performed");
       if (this.isTimeSeriesLoaded) {
-        // check the values for window/paa/alphabet, etc.
-        this.controller.getSession().saxWindow = Integer.valueOf(this.SAXwindowSizeField.getText());
-        this.controller.getSession().saxPAA = Integer.valueOf(this.SAXpaaSizeField.getText());
-        this.controller.getSession().saxAlphabet = Integer
-            .valueOf(this.SAXalphabetSizeField.getText());
+        // check the values for window/paa/alphabet; on a bad value keep the session's settings
+        int[] sax;
+        try {
+          sax = ParameterFields.parseSaxParameters(this.SAXwindowSizeField.getText(),
+              this.SAXpaaSizeField.getText(), this.SAXalphabetSizeField.getText());
+        }
+        catch (IllegalArgumentException e) {
+          raiseValidationError(e.getMessage());
+          return;
+        }
+        this.controller.getSession().saxWindow = sax[0];
+        this.controller.getSession().saxPAA = sax[1];
+        this.controller.getSession().saxAlphabet = sax[2];
         if (!tryBeginLongOperation()) {
           return;
         }
@@ -1196,8 +1204,17 @@ public class GrammarVizView implements GrammarVizListener, ActionListener {
 
         if (result == JOptionPane.OK_OPTION) {
 
-          final double thresholdLength = Double.parseDouble(lengthThreshold.getText());
-          final double thresholdCommon = Double.parseDouble(overlapThreshold.getText());
+          double[] thresholds;
+          try {
+            thresholds = ParameterFields.parseClusterThresholds(lengthThreshold.getText(),
+                overlapThreshold.getText());
+          }
+          catch (IllegalArgumentException e) {
+            raiseValidationError(e.getMessage());
+            return;
+          }
+          final double thresholdLength = thresholds[0];
+          final double thresholdCommon = thresholds[1];
           final GrammarVizChartData chartData = this.controller.getSession().chartData;
 
           if (!tryBeginLongOperation()) {

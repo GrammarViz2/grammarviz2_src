@@ -83,10 +83,20 @@ master cannot be mistaken for the released jar.
   `normalization threshold must be > 0, got 0.0` (the value given) without a stack trace, and
   exit non-zero: `GrammarVizAnomaly` and `TS2SequiturGrammar` 1, `SamplerAnomaly` 255, the
   codes their other parsing errors use. Their other parsing errors, such as
-  `--threshold abc`, now also print only the message. The Options dialog shows the message,
+  `--threshold abc`, now also print only the message. `TestCliThresholdExit` runs each CLI in
+  a child JVM and checks its stderr and exit code. The Options dialog shows the message,
   stays open and saves nothing, so the session keeps its threshold; before, it saved the
-  value. `+Infinity` is still accepted. Passing 0 now fails; the defaults (CLI 0.01,
-  GUI 0.05) are unchanged. The check matches jmotif-sax's pending rule (jMotif/SAX#46).
+  value. `+Infinity` is still accepted. Passing 0 now fails; the defaults
+  (`GrammarVizAnomaly` and `TS2SequiturGrammar` 0.01, `SamplerAnomaly` 0.5, GUI 0.05) are
+  unchanged. The check matches jmotif-sax's pending rule (jMotif/SAX#46).
+- **The Options dialog reads the threshold as typed.** Since the field was added (1.0), it
+  used a US number format that rounded the text to 3 decimals when the field lost focus,
+  wrote 1000 as `1,000`, and read `1e-3` as 1 and `0,05` as 5. A threshold of 0.0005 or less
+  was saved as 0, and 0.0006 as 0.001, with no message; `Infinity` was reverted to the last
+  value. The field is now plain text, read with `Double.parseDouble`: 0.0005, 1000, `1e-3`
+  and `Infinity` are saved as typed, and text that is not a number, such as `0,05`, gets the
+  warning (`normalization threshold must be a number > 0, got "0,05"`). The field shows the
+  session's value with `Double.toString`, which reads back to the same value.
 
 ### Changed
 - **Library users no longer inherit Logback (GV-10).** `logback-classic` reached every project

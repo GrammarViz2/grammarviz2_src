@@ -2,12 +2,18 @@ package net.seninp.grammarviz.view;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
+import java.text.ParseException;
+import javax.swing.JFormattedTextField;
+import javax.swing.JTextField;
 import org.junit.Test;
+import net.seninp.grammarviz.logic.CoverageCountStrategy;
 import net.seninp.grammarviz.session.UserSession;
 
 /**
- * The options dialog's normalization threshold must be a number greater than 0. The pane is
- * built headless; the dialog itself (a JDialog) needs a display and is not tested here.
+ * The options dialog's normalization threshold must be a number greater than 0, read as typed.
+ * The pane is built headless. The dialog itself (a JDialog) needs a display: that it shows the
+ * warning and stays open is not tested here; {@link GrammarvizOptionsPane#saveValues}, which
+ * it calls and which decides what is saved, is.
  */
 public class TestOptionsThreshold {
 
@@ -45,6 +51,78 @@ public class TestOptionsThreshold {
         () -> GrammarvizOptionsPane.parseNormalizationThreshold("abc"));
     assertEquals("normalization threshold must be a number > 0, got \"abc\"", e.getMessage());
     assertEquals(0.01, GrammarvizOptionsPane.parseNormalizationThreshold(" 0.01 "), 0.0);
+  }
+
+  @Test
+  public void parsesWithoutRoundingGroupingOrLocale() {
+    assertEquals(0.0005, GrammarvizOptionsPane.parseNormalizationThreshold("0.0005"), 0.0);
+    assertEquals(0.001, GrammarvizOptionsPane.parseNormalizationThreshold("1e-3"), 0.0);
+    assertEquals(1000.0, GrammarvizOptionsPane.parseNormalizationThreshold("1000"), 0.0);
+    assertEquals(0.05, GrammarvizOptionsPane.parseNormalizationThreshold("0.05"), 0.0);
+    IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        () -> GrammarvizOptionsPane.parseNormalizationThreshold("0,05"));
+    assertEquals("normalization threshold must be a number > 0, got \"0,05\"", e.getMessage());
+  }
+
+  @Test
+  public void displayedValueParsesBackToTheSameValue() {
+    for (double t : new double[] { 0.0005, 0.0006, 1e-7, 0.05, 0.123456789, 1000.0,
+        12345.678 }) {
+      String text = GrammarvizOptionsPane.formatNormalizationThreshold(t);
+      assertEquals(text, t, GrammarvizOptionsPane.parseNormalizationThreshold(text), 0.0);
+      assertEquals(text, t, paneShowing(t).getNormalizationThreshold(), 0.0);
+    }
+  }
+
+  /** Types into the field and moves the focus away, as a user does before pressing Save. */
+  private static void type(String text) throws ParseException {
+    JTextField field = GrammarvizOptionsPane.normalizationThresholdField();
+    field.setText(text);
+    if (field instanceof JFormattedTextField) {
+      // what COMMIT_OR_REVERT does on focus loss
+      JFormattedTextField f = (JFormattedTextField) field;
+      f.commitEdit();
+      f.setValue(f.getValue());
+    }
+  }
+
+  @Test
+  public void typedTextIsReadAsTyped() throws ParseException {
+    GrammarvizOptionsPane pane = paneShowing(0.05);
+    type("0.0005");
+    assertEquals(0.0005, pane.getNormalizationThreshold(), 0.0);
+    type("0.0006");
+    assertEquals(0.0006, pane.getNormalizationThreshold(), 0.0);
+    type("1000");
+    assertEquals(1000.0, pane.getNormalizationThreshold(), 0.0);
+    type("1e-3");
+    assertEquals(0.001, pane.getNormalizationThreshold(), 0.0);
+  }
+
+  @Test
+  public void saveRejectsABadThresholdAndWritesNothing() throws ParseException {
+    UserSession shown = new UserSession();
+    shown.countStrategy = CoverageCountStrategy.LEVEL;
+    GrammarvizOptionsPane pane = new GrammarvizOptionsPane(shown);
+    for (String bad : new String[] { "0", "-0.01", "NaN", "0,05", "abc" }) {
+      UserSession session = new UserSession();
+      type(bad);
+      assertThrows(bad, IllegalArgumentException.class, () -> pane.saveValues(session));
+      assertEquals(bad, 0.05, session.normalizationThreshold, 0.0);
+      assertEquals(bad, CoverageCountStrategy.COUNT, session.countStrategy);
+    }
+  }
+
+  @Test
+  public void saveWritesAGoodThreshold() throws ParseException {
+    UserSession shown = new UserSession();
+    shown.countStrategy = CoverageCountStrategy.LEVEL;
+    GrammarvizOptionsPane pane = new GrammarvizOptionsPane(shown);
+    UserSession session = new UserSession();
+    type("0.0005");
+    pane.saveValues(session);
+    assertEquals(0.0005, session.normalizationThreshold, 0.0);
+    assertEquals(CoverageCountStrategy.LEVEL, session.countStrategy);
   }
 
 }

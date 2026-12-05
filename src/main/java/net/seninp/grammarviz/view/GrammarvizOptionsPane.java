@@ -2,11 +2,8 @@ package net.seninp.grammarviz.view;
 
 import java.awt.Component;
 import java.awt.Font;
-import java.text.NumberFormat;
-import java.util.Locale;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
-import javax.swing.JFormattedTextField;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
@@ -14,7 +11,6 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
 import javax.swing.border.BevelBorder;
 import javax.swing.border.TitledBorder;
-import javax.swing.text.NumberFormatter;
 import net.miginfocom.swing.MigLayout;
 import net.seninp.gi.GIAlgorithm;
 import net.seninp.grammarviz.cli.NormalizationThresholdValidator;
@@ -59,8 +55,9 @@ public class GrammarvizOptionsPane extends JPanel {
   // Normalization threshold option
   //
   private static final String SAX_NORMALIZATION_THRESHOLD_LABEL = "Normalization threshold:";
-  private static final JFormattedTextField normalizationThresholdField = new JFormattedTextField(
-      new NumberFormatter(NumberFormat.getNumberInstance(Locale.US)));
+  // a plain text field: a NumberFormatter rounded the text to 3 decimals, added grouping and
+  // dropped exponents before the value was checked
+  private static final JTextField normalizationThresholdField = new JTextField();
 
   // Input file params
   //
@@ -293,7 +290,8 @@ public class GrammarvizOptionsPane extends JPanel {
     // the computation params
     strategyRadioButtons[userSession.countStrategy.index()].setSelected(true);
     giRadioButtons[userSession.giAlgorithm.toAlgIndex()].setSelected(true);
-    normalizationThresholdField.setText(userSession.normalizationThreshold.toString());
+    normalizationThresholdField
+        .setText(formatNormalizationThreshold(userSession.normalizationThreshold));
     //
     // the output parameters
     outputRuleCoverageFilename.setText(userSession.ruleDensityOutputFileName);
@@ -318,7 +316,47 @@ public class GrammarvizOptionsPane extends JPanel {
   }
 
   /**
-   * Parses the normalization threshold typed in the options dialog.
+   * Formats a threshold for the options dialog so that {@link #parseNormalizationThreshold}
+   * reads back the same value.
+   *
+   * @param threshold the threshold.
+   * @return its text.
+   */
+  static String formatNormalizationThreshold(double threshold) {
+    return Double.toString(threshold);
+  }
+
+  /**
+   * The threshold field, for tests that type into it.
+   *
+   * @return the field.
+   */
+  static JTextField normalizationThresholdField() {
+    return normalizationThresholdField;
+  }
+
+  /**
+   * Writes the dialog's values into the session. The threshold is checked first; if it is not a
+   * number greater than 0, nothing is written.
+   *
+   * @param session the session to write into.
+   * @throws IllegalArgumentException if the threshold field does not hold a number greater than
+   *     0; the session is unchanged.
+   */
+  public void saveValues(UserSession session) {
+    double threshold = getNormalizationThreshold();
+    session.countStrategy = getSelectedStrategyValue();
+    session.giAlgorithm = getSelectedAlgorithmValue();
+    session.normalizationThreshold = threshold;
+    session.grammarOutputFileName = getGrammarOutputFileName();
+    session.ruleDensityOutputFileName = getRuleCoverageFileName();
+    session.anomaliesOutputFileName = getAnomalyOutputFileName();
+    session.chartsSaveFolder = getChartsFolderName();
+  }
+
+  /**
+   * Parses the normalization threshold typed in the options dialog: the text as Java reads a
+   * double (so 1e-3 is accepted), with no locale, grouping or rounding.
    *
    * @param text the field's text.
    * @return the threshold, a number greater than 0.

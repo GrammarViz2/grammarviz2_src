@@ -362,9 +362,9 @@ public class GrammarvizOptionsPane extends JPanel {
    * double (so 1e-3 is accepted), with no locale, grouping or rounding.
    *
    * @param text the field's text.
-   * @return the threshold, a number greater than 0.
-   * @throws IllegalArgumentException if the text is not a number, or the number is 0, negative
-   *     or NaN.
+   * @return the threshold, a finite number greater than 0.
+   * @throws IllegalArgumentException if the text is not a number, or the number is 0, negative,
+   *     NaN or infinite.
    */
   static double parseNormalizationThreshold(String text) {
     double threshold;
@@ -373,7 +373,7 @@ public class GrammarvizOptionsPane extends JPanel {
     }
     catch (NumberFormatException e) {
       throw new IllegalArgumentException(
-          "normalization threshold must be a number > 0, got \"" + text + "\"", e);
+          "normalization threshold must be a finite number > 0, got \"" + text + "\"", e);
     }
     if (!NormalizationThresholdValidator.isValid(threshold)) {
       throw new IllegalArgumentException(NormalizationThresholdValidator.message(threshold));

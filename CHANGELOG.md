@@ -9,6 +9,19 @@ Master builds as `3.0.8-SNAPSHOT` until the next release, so a local `mvn instal
 master cannot be mistaken for the released jar.
 
 ### Added
+- **The Options dialog's grammar file, anomalies file and charts folder take effect (ruling 13
+  of 2026-12-05).** The three settings have been in the dialog since the GUI's user session was
+  added (a05c357, September 2014), but nothing used them: in 3.0.7, Process data with a grammar
+  file set wrote no file, and Save Chart always wrote into the working directory. Now, when a
+  setting is not blank, Process data writes the grammar to the grammar file (a header with the
+  data file, the sliding-window flag, the window, PAA and alphabet sizes, then the rule lines
+  `TS2SequiturGrammar` writes); Find anomalies writes the anomalies to the anomalies file, one
+  line per anomaly under the header `rank,position,length,nn_distance,rule`, with the rank
+  counted from 0 as in the anomalies table and a negative rule number for an uncovered gap; and
+  Save Chart writes its PNG into the charts folder. A blank setting, the default, writes nothing
+  new, and Save Chart then writes into the working directory as before. A failed write is
+  logged; the run itself is not affected. `TestGrammarOutputFile`, `TestAnomaliesOutputFile`
+  and `TestChartFile` cover the three; the PNG write needs a display and is not tested.
 - **Tests for the uncovered-gap length (GV-28).** `TestRRAGapFilterLength` (7 tests) calls
   `RRAIntervalBuilder.buildFromGrammarRules`, the path the CLI uses, and checks that a gap
   becomes an RRA candidate only with at least max(2, PAA) points: at PAA 4 a 3-point gap is
@@ -63,7 +76,11 @@ master cannot be mistaken for the released jar.
   the series-length line (`2300 2310 10 2400 2410 10 3 5 1` on 2,299 points). Without a window
   that long, it is still accepted and exits 0 with "no valid parameter samples"; that waits for
   a ruling. Every other grid that now fails after reading the data ended in `SAXException`
-  before. Valid grids give the same output as before.
+  before. Valid grids give the same output as before. *Superseded in part (rulings 6, 7 and 18
+  of 2026-12-05, under Changed):* the maxima are inclusive, so a minimum equal to its maximum
+  is one value and the `equals its maximum` message is gone; a grid in which every PAA size
+  exceeds every window size is rejected before the data is read; an empty series gets `the
+  series is empty`.
 - **Missing input and output options give one line (GV-9).** In every release with these CLIs
   (from grammarviz2-1.0.0), `GrammarVizAnomaly` without `-i` and `TS2SequiturGrammar` without
   `-d` or `-o` ended in a `NullPointerException` stack trace. The options are now required:
@@ -84,7 +101,9 @@ master cannot be mistaken for the released jar.
   window below 1 (SAX fails with a sliding window; with chunking, Process data runs but the
   histogram divides by the window), a negative PAA size, and an alphabet size outside 2..20.
   Window 1, PAA 0 and any number as a cluster threshold are accepted, as before. Leading and
-  trailing spaces in the SAX fields are now accepted.
+  trailing spaces in the SAX fields are now accepted. *Superseded in part (ruling 5 of
+  2026-12-05, under Changed):* window 1, PAA 0 and, with a sliding window, a PAA size larger
+  than the window are now refused, and the messages say `>= 2` and `>= 1`.
 - **CLI tests kill their child JVMs.** `TestCliOptionsExit` killed the child when `waitFor`
   timed out but not when the test's own timeout interrupted the wait, and
   `TestCliThresholdExit` killed it in neither case, so a hanging CLI outlived the build. Both
@@ -112,6 +131,7 @@ master cannot be mistaken for the released jar.
   session. It now loads all four. No result changes: of the four names only the rule-density
   file is used, by the chart panel. The grammar file name reaches `GrammarVizModel.processData`,
   which ignores it; the anomalies and charts names appear only in the dialog's log line.
+  *Superseded (ruling 13 of 2026-12-05, under Added):* all four names are now used.
 - **The inference log line shows the settings it names.** Since 2015 (1df371f) the
   "running inference with settings" line printed the sliding-window flag in place of the SAX
   window, PAA, alphabet, numerosity reduction, threshold and grammar file name. It now prints
@@ -148,7 +168,8 @@ master cannot be mistaken for the released jar.
   stops before reading the data, with a message naming the bad value, when a step is not
   positive, a minimum exceeds its maximum, the grid visits an alphabet size outside 2..20, or
   `--subsample` is outside (0, 1]. The grid maxima stay exclusive; making them inclusive waits
-  for 3.1 (GV-3).
+  for 3.1 (GV-3). *Superseded (ruling 18 of 2026-12-05, under Changed):* the maxima are
+  inclusive now, and the alphabet check counts the maximum.
 - **GUI RePair honours the 'sliding window' switch (GV-4).** With the switch off, RePair still
   ran a sliding window, with the hidden window field's value and the 'Segments number' as the
   PAA size; this dates from 2015, when RePair joined the GUI (issue #10). RePair now chunks the
@@ -168,15 +189,19 @@ master cannot be mistaken for the released jar.
   RRA's first discord, at 1005, had a nearest-neighbour distance of 0.110 at 0 and -0.01
   where 0.01 gives 0.474, and at NaN the second discord moved from 419 to 1177. The CLIs
   exited 0 with no warning. They now stop while parsing the arguments, print
-  `normalization threshold must be > 0, got 0.0` (the value given) without a stack trace, and
+  `normalization threshold must be finite and > 0, got 0.0` (the value given) without a stack
+  trace, and
   exit non-zero: `GrammarVizAnomaly` and `TS2SequiturGrammar` 1, `SamplerAnomaly` 255, the
   codes their other parsing errors use. Their other parsing errors, such as
   `--threshold abc`, now also print only the message. `TestCliThresholdExit` runs each CLI in
   a child JVM and checks its stderr and exit code. The Options dialog shows the message,
   stays open and saves nothing, so the session keeps its threshold; before, it saved the
-  value. `+Infinity` is still accepted. Passing 0 now fails; the defaults
+  value. `+Infinity` is rejected too (see "The normalization threshold must be finite" under
+  Changed). Passing 0 now fails; the defaults
   (`GrammarVizAnomaly` and `TS2SequiturGrammar` 0.01, `SamplerAnomaly` 0.5, GUI 0.05) are
-  unchanged. The check matches jmotif-sax's pending rule (jMotif/SAX#46).
+  unchanged. The check matches jmotif-sax's pending rule (jMotif/SAX#46). (Corrected
+  2026-12-05: this entry gave the message as `must be > 0`; ruling 19 changed it to `must be
+  finite and > 0` before any release printed it.)
 - **The Options dialog reads the threshold as typed.** Since the field was added (1.0), it
   used a US number format that rounded the text to 3 decimals when the field lost focus,
   wrote 1000 as `1,000`, and read `1e-3` as 1 and `0,05` as 5. A threshold of 0.0005 or less
@@ -184,7 +209,9 @@ master cannot be mistaken for the released jar.
   value. The field is now plain text, read with `Double.parseDouble`: 0.0005, 1000, `1e-3`
   and `Infinity` are saved as typed, and text that is not a number, such as `0,05`, gets the
   warning (`normalization threshold must be a number > 0, got "0,05"`). The field shows the
-  session's value with `Double.toString`, which reads back to the same value.
+  session's value with `Double.toString`, which reads back to the same value. *Superseded in
+  part (rulings 10 and 19 of 2026-12-05, under Changed):* `Infinity` is now refused, and the
+  warning reads `must be a finite number > 0`.
 - **The CLIs reject unknown options.** In every release with these CLIs (from
   grammarviz2-1.0.0, 2021), JCommander put every argument they did not recognise into an
   unused list, so `--bogus 5`, a stray word or `--threshold=0.5` (JCommander reads only
@@ -206,6 +233,95 @@ master cannot be mistaken for the released jar.
   in a child JVM.
 
 ### Changed
+- **RRASAMPLED and EXPERIMENT grid maxima are inclusive (ruling 18 of 2026-12-05, GV-3).** A
+  `-b` grid now visits `min, min + step, ...` up to and including the largest value that does
+  not exceed the maximum, as jMotif/GI's `RulePrunerPrinter` does with GI#46. Since the sampler
+  was added (a9356cb, September 2015; its parent has no grid loop; first released in
+  grammarviz2-1.0.0) the loops stopped before the maximum: in 1.0.0 and 3.0.7 EXPERIMENT with
+  `-b "100 120 20 4 5 1 3 4 1"` sampled one point, 100,4,3; it now samples eight, windows 100
+  and 120, PAA 4 and 5, alphabets 3 and 4. A minimum equal to its maximum is one value, so
+  `100 100 10 4 4 1 4 4 1` samples 100,4,4 where it was rejected as an empty grid. The alphabet
+  check counts the maximum, so `2 21 1` is rejected (`the grid visits alphabet sizes 2..21,
+  outside 2..20, ...`). **Results change** for every grid in which a step reaches a maximum,
+  including the default `10 100 10 10 50 10 2 12 2`, which now visits windows 10 to 100, PAA
+  sizes 10 to 50 and alphabet sizes 2 to 12 (before: up to 90, 40 and 10). A grid in which no
+  step reaches a maximum, such as `100 145 20 4 7 2 3 6 2`, visits the same points as before.
+  The window-versus-series check counts the maximum too: with `--subsample 0.25` on 2,299
+  points, `-b "500 600 100 4 6 1 3 5 1"` ran on window 500 in 3.0.7 and now stops with `the
+  grid visits window sizes up to 600, which exceeds the 575 points --subsample 0.25 keeps of
+  2299`. The GUI parameter guesser was already inclusive. The loop counters are `long`, so a
+  maximum near `Integer.MAX_VALUE` cannot overflow them.
+- **A grid in which every PAA size exceeds every window size is rejected before the data is
+  read (ruling 6).** The grid skips a PAA size larger than the window, so such a grid samples
+  no point. RRASAMPLED and EXPERIMENT ended in `IndexOutOfBoundsException` (exit 1) in 1.0.0,
+  and in 3.0.7 read the data, logged "no valid parameter samples" and exited 0. They now print
+  `the PAA minimum 30 exceeds the largest window size 20, so the grid samples no point: "10 20
+  10 30 40 10 2 5 1"` and exit 1, the code of the other grid errors, without reading the input
+  file. The largest window size is the last one the grid visits. The check comes after the
+  other grid checks, in the order and with the message of GI's `GridBoundariesValidator`.
+- **An empty series gets its own message in RRASAMPLED and EXPERIMENT.** With an empty data
+  file the grid check printed `--subsample NaN keeps 0 of the 0 points` on master, naming a
+  fraction that was not set; 3.0.7 ended in a `SAXException` stack trace. Both algorithms now
+  print `the series is empty` and exit 1, with or without `--subsample`. The series checks run
+  in GI's order: the empty series, then `--subsample` keeping 0 points, then the largest grid
+  window.
+- **NaN values are imputed by linear interpolation (ruling 1).** The GUI loader and the three
+  CLIs (`GrammarVizAnomaly`, `TS2SequiturGrammar`, `SamplerAnomaly`) replace each NaN before
+  any other work: a run of NaN between the valid values at `i0` and `i1` gets `x0 + (x1 - x0)
+  * (k - i0) / (i1 - i0)` at each `k`; NaN before the first valid value take that value, and
+  NaN after the last take that one. jmotif-sax (jMotif/SAX#52), jmotif-R and saxpy use the
+  same expression, so the four agree bit for bit. GrammarViz has its own copy,
+  `net.seninp.util.NaNImputation`, until it pins a jmotif-sax release with
+  `TSProcessor.interpolateNaN`. `RRAImplementation.series2RRAAnomalies` and
+  `findBestDiscordForIntervals` impute the series they are given too. Infinite values are kept,
+  and a NaN between an infinite value and another valid value stays NaN, because the
+  expression computes `inf - inf`; jMotif/SAX#52 does the same.
+  The CLIs log `replaced 8 NaN values by linear interpolation`, and the GUI shows the same line
+  in its log pane. A series of NaN only is an error: the CLIs print `unable to impute NaN: all
+  5 values of the series are NaN` and exit 1 (`SamplerAnomaly` 255), and the GUI shows the
+  message and keeps no series. Before, the CLIs passed NaN on to jmotif-sax and RRA compared
+  spans that held NaN: on the first 800 points of ecg0606 with 8 NaN (at 0, 1, 250, 400 to 403
+  and 799), `GrammarVizAnomaly -alg RRA -w 100 -n 2` reported discords at 540 and 251 in 3.0.7,
+  and at 0 and 137 with a distance of `Double.MAX_VALUE` in 1.0.0; it now reports 419 and 132,
+  the discords of the imputed series. The GUI loader skipped NaN rows (GV-1 above; in 3.0.7 a
+  NaN row ended the load, and the series held only the rows before it); it now keeps them, and
+  they count toward the row limit. A row of `Infinity` is still skipped. **Results change** for
+  every series that holds a NaN; series without NaN give the same results as before.
+- **RRA reports no discord whose nearest-neighbour distance is below 1e-9 (ruling 2).** Such a
+  distance is the round-off of a repeating pattern. RRA now stops when the best remaining
+  candidate's distance is below `RRAImplementation.DISCORD_TOLERANCE` (1e-9, strictly), returns
+  the discords found so far, and logs one INFO line (`stopping the discord search: the best
+  remaining candidate, at 450, has the NN distance 5.2E-16, below the tolerance 1.0E-9; 0
+  discords found`). Every release stopped only at a distance of exactly 0: ten periods of
+  `sin(2 pi i / 50)` with one rule per period gave three discords in 1.0.0 and 3.0.7, at 450,
+  300 and 350 with distances of about 5e-16, and now give none. `RRAValidation.isValidDiscord`
+  rejects a distance below the tolerance. BRUTEFORCE and HOTSAX come from jmotif-sax 2.0.3 and
+  are unchanged; they get the same tolerance when GrammarViz pins the jmotif-sax release with
+  jMotif/SAX#52. **Results change** only where a reported RRA discord had a distance below
+  1e-9.
+- **The GUI's SAX fields take the ranges of ruling 5.** Process data now refuses a window below
+  2, a PAA size below 1, an alphabet size outside 2..20, and, with a sliding window, a PAA size
+  larger than the window, with a message such as `window size must be an integer >= 2, got
+  "1"` or `PAA size must not exceed the window size 10, got "11"`; the session keeps its
+  settings. **Values refused now that Process data accepted before:** a window of 1, a PAA size
+  of 0, and, with a sliding window, a PAA size larger than the window, for which 3.0.7 logged
+  `SAXException: PAA size can't be greater than the timeseries size.` With the sliding window
+  off, the PAA field is the number of segments and may exceed the window.
+- **CLI arguments that start with @ are taken literally (ruling 11).** JCommander reads an
+  argument that starts with `@` as a file of further arguments, and the three CLIs left that on
+  in every release: in 1.0.0 and 3.0.7, `-i @ecg.csv` looked for a file `ecg.csv` and ended in
+  `ParameterException: Could not read file ecg.csv` with a stack trace (exit 1;
+  `SamplerAnomaly` 255). They now build their parser with `expandAtSign(false)`, so `-i
+  @ecg.csv` reads the file `@ecg.csv`. A command line that kept its arguments in an @ file must
+  give them directly.
+- **The normalization threshold must be finite (rulings 10 and 19).** `GrammarVizAnomaly`,
+  `TS2SequiturGrammar`, `SamplerAnomaly` and the Options dialog accepted `+Infinity`, which
+  makes every window flat, so every SAX word is the same: in 3.0.7 `GrammarVizAnomaly -alg RRA
+  -w 100 --threshold Infinity` on ecg0606 reported 0 discords and exited 0. They now reject it
+  with the message and exit code of a threshold of 0. Every rejected value (0, negative, NaN,
+  an infinity) gets `normalization threshold must be finite and > 0, got Infinity` (the value
+  given), as in jmotif-R, jmotif-sax and GI; in the Options dialog, text that is not a number
+  gets `normalization threshold must be a finite number > 0, got "0,05"`.
 - **Library users no longer inherit Logback (GV-10).** `logback-classic` reached every project
   that depends on `net.seninp:grammarviz2`, from GrammarViz's own runtime dependency (since
   3.0.1; compile scope before) and from jmotif-gi 2.1.1's. A consumer with its own SLF4J

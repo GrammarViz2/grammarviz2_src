@@ -15,6 +15,7 @@ import net.seninp.jmotif.sax.SAXProcessor;
 import net.seninp.jmotif.sax.TSProcessor;
 import net.seninp.jmotif.sax.discord.DiscordRecord;
 import net.seninp.jmotif.sax.discord.DiscordRecords;
+import net.seninp.util.NaNImputation;
 
 /**
  * Implements RRA algorithm.
@@ -33,6 +34,15 @@ public class RRAImplementation {
    * Random, double)}.
    */
   public static final double DEFAULT_SPAN_CACHE_MB = 256;
+
+  /**
+   * The smallest nearest-neighbour distance a reported discord may have. A best discord whose
+   * distance is below it (strictly) means that the pattern repeats and the distance is round-off:
+   * RRA reports no discord then, and when several were asked for it stops and returns the ones
+   * found so far, with one INFO log line. jmotif-sax (brute force and HOT-SAX), jmotif-R and saxpy
+   * use the same value.
+   */
+  public static final double DISCORD_TOLERANCE = 1e-9;
 
   private static TSProcessor tp = new TSProcessor();
 
@@ -87,7 +97,11 @@ public class RRAImplementation {
    * z-normalized). The budget is a ceiling, not an allocation: the cache grows only to what the
    * search needs. When it is full, stored spans are still reused and new ones are computed on
    * every call. {@code 0} disables the cache and {@link Double#POSITIVE_INFINITY} removes the cap.
-   * The results are identical for every setting; only time and memory change.
+   * The results are identical for every setting; only time and memory change. The search stops
+   * early when the best remaining candidate's nearest-neighbour distance is below
+   * {@link #DISCORD_TOLERANCE}. NaN values in the series are replaced first, by
+   * {@link NaNImputation#interpolateNaN(double[])}; the intervals must come from
+   * the imputed series.
    *
    * @param series the input timeseries.
    * @param discordCollectionSize the number of discords to report.
@@ -96,6 +110,8 @@ public class RRAImplementation {
    * @param rnd the random source for the visit-order shuffle.
    * @param spanCacheMb the span-cache budget in MiB ({@code >= 0}).
    * @return the discords collection.
+   * @throws IllegalArgumentException if the budget is negative or NaN, or every value of the
+   *     series is NaN.
    * @throws Exception if error occurs.
    */
   public static DiscordRecords series2RRAAnomalies(double[] series, int discordCollectionSize,
@@ -108,6 +124,10 @@ public class RRAImplementation {
     }
 
     long gStart = System.currentTimeMillis();
+
+    // the callers impute before building the intervals; this keeps a direct call from comparing
+    // NaN spans: the span cache PAA-reduces and z-normalizes the series as it is
+    series = NaNImputation.interpolateNaN(series);
 
     // resulting discords collection
     DiscordRecords discords = new DiscordRecords();
@@ -135,7 +155,15 @@ public class RRAImplementation {
           zNormThreshold, rnd, spanCache);
       long end = System.currentTimeMillis();
 
-      // if the discord is null, or has a duplicate elsewhere (zero NN distance), stop
+      // a repeating pattern: the distance is round-off, not a discord
+      if (RRAValidation.isBelowTolerance(bestDiscord)) {
+        LOGGER.info("stopping the discord search: the best remaining candidate, at {}, has the NN"
+            + " distance {}, below the tolerance {}; {} discords found", bestDiscord.getPosition(),
+            bestDiscord.getNNDistance(), DISCORD_TOLERANCE, discords.getSize());
+        break;
+      }
+
+      // if no candidate was found, or its distance is not a number, stop
       if (!RRAValidation.isValidDiscord(bestDiscord)) {
         LOGGER.trace("breaking the outer search loop, discords found: " + discords.getSize()
             + " last seen discord: " + bestDiscord.toString());
@@ -202,13 +230,16 @@ public class RRAImplementation {
    * @param zNormThreshold normalization threshold value.
    * @param rnd the random source for the visit-order shuffle.
    * @return the best discord.
+   * @throws IllegalArgumentException if every value of the series is NaN.
    * @throws Exception if error occurs.
    */
   public static DiscordRecord findBestDiscordForIntervals(double[] series,
       ArrayList<RuleInterval> globalIntervals, HashSet<Integer> registry, double zNormThreshold,
       Random rnd) throws Exception {
-    return findBestDiscordForIntervals(series, globalIntervals, registry, zNormThreshold, rnd,
-        new SpanCache(series, zNormThreshold, DEFAULT_SPAN_CACHE_MB * 1024 * 1024));
+    // the spans are PAA-reduced and z-normalized by code that takes NaN as it is
+    double[] imputed = NaNImputation.interpolateNaN(series);
+    return findBestDiscordForIntervals(imputed, globalIntervals, registry, zNormThreshold, rnd,
+        new SpanCache(imputed, zNormThreshold, DEFAULT_SPAN_CACHE_MB * 1024 * 1024));
   }
 
   private static DiscordRecord findBestDiscordForIntervals(double[] series,

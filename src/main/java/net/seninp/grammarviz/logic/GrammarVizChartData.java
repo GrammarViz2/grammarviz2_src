@@ -1,5 +1,10 @@
 package net.seninp.grammarviz.logic;
 
+import java.io.BufferedWriter;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -18,7 +23,10 @@ import net.seninp.grammarviz.model.GrammarVizListener;
 import net.seninp.grammarviz.model.GrammarVizMessage;
 import net.seninp.grammarviz.model.GrammarVizMessageBoard;
 import net.seninp.jmotif.sax.NumerosityReductionStrategy;
+import net.seninp.jmotif.sax.discord.DiscordRecord;
 import net.seninp.jmotif.sax.discord.DiscordRecords;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The main data structure used in SAXSequitur. It contains all the information needed for charting
@@ -31,6 +39,8 @@ public class GrammarVizChartData implements GrammarVizListener {
 
   /** Broadcasts chart-data messages to listeners (replaces the deprecated Observable). */
   private final GrammarVizMessageBoard messageBoard = new GrammarVizMessageBoard();
+
+  private static final Logger LOGGER = LoggerFactory.getLogger(GrammarVizChartData.class);
 
   /** SAX conversion parameters. */
   protected final boolean slidingWindowOn;
@@ -283,9 +293,55 @@ public class GrammarVizChartData implements GrammarVizListener {
    * @throws Exception if occurs.
    */
   public void findAnomalies() throws Exception {
+    findAnomalies(null);
+  }
+
+  /**
+   * Computes the anomalies and writes them to the Options dialog's anomalies output file when one
+   * is set (see {@link #writeAnomalies(DiscordRecords, String)}). A failed write is logged.
+   *
+   * @param anomaliesOutputFileName the anomalies output file; null or blank writes nothing.
+   * @throws Exception if occurs.
+   */
+  public void findAnomalies(String anomaliesOutputFileName) throws Exception {
     GrammarVizAnomalyFinder finder = new GrammarVizAnomalyFinder(this);
     finder.addListener(this);
     finder.run();
+    if (null != anomaliesOutputFileName && !anomaliesOutputFileName.trim().isEmpty()) {
+      try {
+        writeAnomalies(this.discords, anomaliesOutputFileName);
+        LOGGER.info("anomalies written to " + anomaliesOutputFileName);
+        this.messageBoard.fire(new GrammarVizMessage(GrammarVizMessage.STATUS_MESSAGE,
+            "anomalies written to " + anomaliesOutputFileName));
+      }
+      catch (IOException e) {
+        LOGGER.error("error while writing the anomalies file " + anomaliesOutputFileName, e);
+        this.messageBoard.fire(new GrammarVizMessage(GrammarVizMessage.STATUS_MESSAGE,
+            "unable to write the anomalies file " + anomaliesOutputFileName + ": "
+                + e.getMessage()));
+      }
+    }
+  }
+
+  /**
+   * Writes the anomalies as the anomalies table shows them: a header line
+   * {@code rank,position,length,nn_distance,rule}, then one line per anomaly. The rank counts from
+   * 0, as in the table; a negative rule number marks an uncovered gap.
+   *
+   * @param discords the anomalies; null writes the header only.
+   * @param fileName the output file.
+   * @throws IOException if the file cannot be written.
+   */
+  static void writeAnomalies(DiscordRecords discords, String fileName) throws IOException {
+    try (BufferedWriter bw = new BufferedWriter(
+        new OutputStreamWriter(new FileOutputStream(fileName), StandardCharsets.UTF_8))) {
+      bw.write("rank,position,length,nn_distance,rule\n");
+      for (int i = 0; null != discords && i < discords.getSize(); i++) {
+        DiscordRecord d = discords.get(i);
+        bw.write(i + "," + d.getPosition() + "," + d.getLength() + "," + d.getNNDistance() + ","
+            + d.getRuleId() + "\n");
+      }
+    }
   }
 
   /**

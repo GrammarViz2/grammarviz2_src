@@ -1272,6 +1272,21 @@ public class GrammarvizChartPanel extends JPanel
   }
 
   /**
+   * The file a saved chart is written to: in the Options dialog's charts folder when one is set,
+   * in the working directory otherwise.
+   *
+   * @param chartsFolder the charts folder; null or blank for the working directory.
+   * @param fileName the chart's file name.
+   * @return the file.
+   */
+  static File chartFile(String chartsFolder, String fileName) {
+    if (null == chartsFolder || chartsFolder.trim().isEmpty()) {
+      return new File(fileName);
+    }
+    return new File(chartsFolder, fileName);
+  }
+
+  /**
    * Quick and dirty hack for saving the current chart -- because normally the chart parameters need
    * to be defined and modifiable by the user.
    */
@@ -1281,8 +1296,8 @@ public class GrammarvizChartPanel extends JPanel
       return;
     }
 
-    final String fileName =
-        LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddhhmmssSSS'.png'"));
+    final File file = chartFile(this.session.chartsSaveFolder,
+        LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddhhmmssSSS'.png'")));
     try {
 
       NumberAxis domain = (NumberAxis) this.seriesPlot.getDomainAxis();
@@ -1312,8 +1327,8 @@ public class GrammarvizChartPanel extends JPanel
       // write the PNG on the EDT: seriesChart may be the live on-screen chart, and
       // ChartUtils.saveChartAsPNG reads it -- doing that on a background thread would race
       // the EDT's repaint of the same JFreeChart. The save is fast, so keep it synchronous.
-      ChartUtils.saveChartAsPNG(new File(fileName), this.seriesChart, 900, 600);
-      LOGGER.info("chart saved to " + fileName);
+      ChartUtils.saveChartAsPNG(file, this.seriesChart, 900, 600);
+      LOGGER.info("chart saved to " + file);
     }
     catch (Exception e) {
       LOGGER.error("error while saving the chart as PNG", e);

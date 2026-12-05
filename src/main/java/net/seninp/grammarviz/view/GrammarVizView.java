@@ -986,7 +986,8 @@ public class GrammarVizView implements GrammarVizListener, ActionListener {
         int[] sax;
         try {
           sax = ParameterFields.parseSaxParameters(this.SAXwindowSizeField.getText(),
-              this.SAXpaaSizeField.getText(), this.SAXalphabetSizeField.getText());
+              this.SAXpaaSizeField.getText(), this.SAXalphabetSizeField.getText(),
+              this.controller.getSession().useSlidingWindow);
         }
         catch (IllegalArgumentException e) {
           raiseValidationError(e.getMessage());
@@ -1095,11 +1096,13 @@ public class GrammarVizView implements GrammarVizListener, ActionListener {
         this.findAnomaliesButton.setEnabled(false);
         frame.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         this.anomalyWorkerChartData = anomalyChartData;
+        // the Options dialog's anomalies output file, read on the EDT before the run
+        final String anomaliesFile = this.controller.getSession().anomaliesOutputFileName;
 
         this.anomalyWorker = new SwingWorker<Void, Void>() {
           @Override
           protected Void doInBackground() throws Exception {
-            anomalyChartData.findAnomalies();
+            anomalyChartData.findAnomalies(anomaliesFile);
             return null;
           }
 

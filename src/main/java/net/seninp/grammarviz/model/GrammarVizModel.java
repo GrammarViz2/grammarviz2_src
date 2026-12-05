@@ -2,7 +2,6 @@ package net.seninp.grammarviz.model;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
-import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
@@ -30,6 +29,7 @@ import net.seninp.jmotif.sax.SAXProcessor;
 import net.seninp.jmotif.sax.alphabet.NormalAlphabet;
 import net.seninp.jmotif.sax.datastructure.SAXRecords;
 import net.seninp.jmotif.sax.parallel.ParallelSAXImplementation;
+import net.seninp.util.NaNImputation;
 import net.seninp.util.StackTrace;
 
 /**
@@ -146,7 +146,8 @@ public class GrammarVizModel {
 
     // read the first column into a local list; skip rows whose first token is not a number (a
     // header, a blank line, a comma-separated row), as jmotif-sax TSProcessor.readTS does for the
-    // CLI. The model's series changes only when the file yields at least one value.
+    // CLI, but keep NaN rows: their values are imputed below. The model's series changes only when
+    // the file yields at least one value.
     ArrayList<Double> data = new ArrayList<Double>();
     long skipped = 0;
     try (BufferedReader reader = Files.newBufferedReader(path, DEFAULT_CHARSET)) {
@@ -156,7 +157,7 @@ public class GrammarVizModel {
         String[] lineSplit = line.trim().split("\\s+");
         double value;
         try {
-          value = new BigDecimal(lineSplit[0]).doubleValue();
+          value = parseValue(lineSplit[0]);
         }
         catch (NumberFormatException e) {
           skipped++;
@@ -192,10 +193,28 @@ public class GrammarVizModel {
     }
 
     // convert to simple doubles array
-    this.ts = new double[data.size()];
+    double[] values = new double[data.size()];
     for (int i = 0; i < data.size(); i++) {
-      this.ts[i] = data.get(i);
+      values[i] = data.get(i);
     }
+
+    // replace NaN values by linear interpolation, before any other work
+    int nanCount = NaNImputation.countNaN(values);
+    if (nanCount > 0) {
+      try {
+        values = NaNImputation.interpolateNaN(values);
+      }
+      catch (IllegalArgumentException e) {
+        this.clearData();
+        this.log("unable to load data - " + this.dataFileName + ": " + e.getMessage());
+        return;
+      }
+      LOGGER.info("replaced {} NaN values in {} by linear interpolation", nanCount,
+          this.dataFileName);
+      this.log("replaced " + nanCount + " NaN values of " + this.dataFileName
+          + " by linear interpolation");
+    }
+    this.ts = values;
     this.chartData = null;
 
     LOGGER.info("loaded " + this.ts.length + " points....");
@@ -206,6 +225,27 @@ public class GrammarVizModel {
     // and send the timeseries
     this.messageBoard.fire(new GrammarVizMessage(GrammarVizMessage.TIME_SERIES_MESSAGE, this.ts));
 
+  }
+
+  /**
+   * Reads one value of the first column: a decimal number, or NaN (as Java writes it, "NaN").
+   * Other text, such as "Infinity", is not a value.
+   *
+   * @param token the first whitespace-separated token of a row.
+   * @return the value.
+   * @throws NumberFormatException if the token is not a value.
+   */
+  static double parseValue(String token) {
+    try {
+      return new BigDecimal(token).doubleValue();
+    }
+    catch (NumberFormatException e) {
+      // BigDecimal has no NaN; Double.parseDouble also reads "+NaN" and "-NaN"
+      if (token.endsWith("NaN") && Double.isNaN(Double.parseDouble(token))) {
+        return Double.NaN;
+      }
+      throw e;
+    }
   }
 
   /**
@@ -338,6 +378,12 @@ public class GrammarVizModel {
         LOGGER.error("error while processing data", e);
       }
 
+      // the Options dialog's grammar output file, when one is set
+      if (null != this.chartData.getGrammarRules() && null != grammarOutputFileName
+          && !grammarOutputFileName.trim().isEmpty()) {
+        this.saveGrammarStats(this.chartData, grammarOutputFileName);
+      }
+
       this.log("processed data, broadcasting charts");
       LOGGER.info("process finished");
 
@@ -356,19 +402,21 @@ public class GrammarVizModel {
   }
 
   /**
-   * Saves the grammar stats.
+   * Writes the grammar to the Options dialog's grammar output file: a header with the data file
+   * and the SAX settings, then each rule with its strings, intervals and frequencies, in the lines
+   * the TS2SequiturGrammar CLI writes for a rule. A failed write is logged.
    * 
    * @param data the data for collecting stats.
+   * @param fileName the output file.
    */
-  protected void saveGrammarStats(GrammarVizChartData data) {
+  protected void saveGrammarStats(GrammarVizChartData data, String fileName) {
 
     try {
-      String currentPath = new File(".").getCanonicalPath();
       try (BufferedWriter bw = new BufferedWriter(new OutputStreamWriter(
-          new FileOutputStream(currentPath + File.separator + "grammar_stats.txt"), "UTF-8"))) {
+          new FileOutputStream(fileName), "UTF-8"))) {
         StringBuffer sb = new StringBuffer();
         sb.append("# filename: ").append(this.getDataFileName()).append(CR);
-        sb.append("# sliding window: ").append(data.getSAXWindowSize()).append(CR);
+        sb.append("# sliding window: ").append(data.isSlidingWindowOn()).append(CR);
         if (data.isSlidingWindowOn()) {
           sb.append("# window size: ").append(data.getSAXWindowSize()).append(CR);
         }
@@ -411,9 +459,12 @@ public class GrammarVizModel {
           bw.write(sb.toString());
         }
       }
+      LOGGER.info("grammar written to " + fileName);
+      this.log("grammar written to " + fileName);
     }
     catch (IOException e) {
-      LOGGER.error("encountered an error while writing stats file", e);
+      LOGGER.error("encountered an error while writing the grammar file " + fileName, e);
+      this.log("unable to write the grammar file " + fileName + ": " + e.getMessage());
     }
 
   }

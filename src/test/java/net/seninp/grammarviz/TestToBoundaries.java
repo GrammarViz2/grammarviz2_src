@@ -22,9 +22,9 @@ public class TestToBoundaries {
 
   @Test
   public void collapsesExtraWhitespace() {
-    // the window starts at 2: a window minimum below 2 is rejected
-    assertArrayEquals(new int[] {2, 3, 3, 4, 5, 6, 7, 8, 9},
-        GrammarVizAnomaly.toBoundaries("  2   3 3\t4 5 6 7 8 9 "));
+    // the window starts at 4: a window minimum below 2, or below the PAA minimum, is rejected
+    assertArrayEquals(new int[] {4, 5, 3, 4, 5, 6, 7, 8, 9},
+        GrammarVizAnomaly.toBoundaries("  4   5 3\t4 5 6 7 8 9 "));
   }
 
   @Test(expected = IllegalArgumentException.class)
@@ -81,17 +81,20 @@ public class TestToBoundaries {
     GrammarVizAnomaly.toBoundaries("10 100 10 10 50 10 2 30 2");
   }
 
-  @Test(expected = IllegalArgumentException.class)
+  @Test
   public void rejectsAlphabetTwentyOne() {
-    // the maximum is exclusive, so 2 22 1 visits 21
-    GrammarVizAnomaly.toBoundaries("10 100 10 10 50 10 2 22 1");
+    // ruling 18: the maximum is inclusive, so 2 21 1 visits 21 (before, it visited 2..20)
+    assertRejected("the grid visits alphabet sizes 2..21, outside 2..20, the range"
+        + " NormalAlphabet supports", "10 100 10 10 50 10 2 21 1");
+    assertRejected("the grid visits alphabet sizes 2..23, outside 2..20, the range"
+        + " NormalAlphabet supports", "10 100 10 10 50 10 2 23 3");
   }
 
   @Test
   public void acceptsAlphabetsUpToTwenty() {
-    // the maximum is exclusive, so 2 21 1 visits 2..20 and 2 23 3 visits 2..20 too
-    GrammarVizAnomaly.toBoundaries("10 100 10 10 50 10 2 21 1");
-    GrammarVizAnomaly.toBoundaries("10 100 10 10 50 10 2 23 3");
+    // 2 20 1 visits 2..20, and 2 22 3 visits 2, 5, ..., 20
+    GrammarVizAnomaly.toBoundaries("10 100 10 10 50 10 2 20 1");
+    GrammarVizAnomaly.toBoundaries("10 100 10 10 50 10 2 22 3");
   }
 
   private static void assertRejected(String message, String grid) {
@@ -100,15 +103,48 @@ public class TestToBoundaries {
     assertEquals(message + ": \"" + grid + "\"", e.getMessage());
   }
 
-  // GV-2: a range with min = max visits no point (the maxima are exclusive); RRASAMPLED and
-  // EXPERIMENT logged "no valid parameter samples" and exited 0
+  // ruling 18: the maxima are inclusive, so a range with min = max is one value; before, it
+  // was rejected as an empty grid (GV-2)
 
   @Test
-  public void rejectsEmptyRanges() {
-    String empty = " equals its maximum, which is exclusive, so the grid is empty";
-    assertRejected("the window minimum 100" + empty, "100 100 10 4 6 1 3 5 1");
-    assertRejected("the PAA minimum 4" + empty, "100 120 10 4 4 1 3 5 1");
-    assertRejected("the alphabet minimum 3" + empty, "100 120 10 4 6 1 3 3 1");
+  public void acceptsOneValueRanges() {
+    assertArrayEquals(new int[] { 100, 100, 10, 4, 6, 1, 3, 5, 1 },
+        GrammarVizAnomaly.toBoundaries("100 100 10 4 6 1 3 5 1"));
+    GrammarVizAnomaly.toBoundaries("100 120 10 4 4 1 3 5 1");
+    GrammarVizAnomaly.toBoundaries("100 120 10 4 6 1 3 3 1");
+    GrammarVizAnomaly.toBoundaries("100 100 10 4 4 1 4 4 1");
+  }
+
+  @Test
+  public void lastVisitedCountsTheMaximum() {
+    assertEquals(20, GrammarVizAnomaly.lastVisited(10, 20, 10));
+    assertEquals(90, GrammarVizAnomaly.lastVisited(10, 95, 20));
+    assertEquals(100, GrammarVizAnomaly.lastVisited(100, 100, 10));
+    // max - min overflows an int here
+    assertEquals(Integer.MAX_VALUE, GrammarVizAnomaly.lastVisited(-3, Integer.MAX_VALUE, 1));
+    assertEquals(2147483640, GrammarVizAnomaly.lastVisited(10, Integer.MAX_VALUE, 10));
+  }
+
+  // ruling 6: a grid in which every PAA size exceeds every window size samples no point; before,
+  // RRASAMPLED and EXPERIMENT read the data and logged "no valid parameter samples" (exit 0)
+
+  @Test
+  public void rejectsAPaaMinimumAboveEveryWindow() {
+    assertRejected("the PAA minimum 30 exceeds the largest window size 20, so the grid samples"
+        + " no point", "10 20 10 30 40 10 2 5 1");
+    assertRejected("the PAA minimum 21 exceeds the largest window size 20, so the grid samples"
+        + " no point", "10 25 10 21 40 1 2 5 1");
+    assertRejected("the PAA minimum 2400 exceeds the largest window size 2310, so the grid"
+        + " samples no point", "2300 2310 10 2400 2410 10 3 5 1");
+    // a PAA minimum equal to the largest window samples that one window
+    GrammarVizAnomaly.toBoundaries("10 20 10 20 40 10 2 5 1");
+  }
+
+  @Test
+  public void checksThePaaAgainstTheWindowsLast() {
+    // the alphabet range is checked first, as in jMotif/GI's GridBoundariesValidator
+    assertRejected("the grid visits alphabet sizes 2..21, outside 2..20, the range"
+        + " NormalAlphabet supports", "10 20 10 30 40 10 2 21 1");
   }
 
   // GV-2: a PAA minimum of 0 ended in ArrayIndexOutOfBoundsException; window and PAA minima
@@ -160,30 +196,37 @@ public class TestToBoundaries {
         () -> GrammarVizAnomaly.checkGridFitsSeries(grid, 2299, Double.NaN));
     assertEquals("the grid visits window sizes up to 3010, which exceeds the series length 2299",
         e.getMessage());
-    // the last window visited counts, not the exclusive maximum
+    // the last window visited counts, not the maximum
     GrammarVizAnomaly.checkGridFitsSeries(GrammarVizAnomaly.toBoundaries(
         "2280 2310 20 4 6 1 3 5 1"), 2300, Double.NaN);
+    // ruling 18: the maximum is visited when a step reaches it (before: up to 1100)
     e = assertThrows(IllegalArgumentException.class,
         () -> GrammarVizAnomaly.checkGridFitsSeries(
             GrammarVizAnomaly.toBoundaries("1100 1200 100 4 6 1 3 5 1"), 2299, 0.25));
-    assertEquals("the grid visits window sizes up to 1100, which exceeds the 575 points"
+    assertEquals("the grid visits window sizes up to 1200, which exceeds the 575 points"
+        + " --subsample 0.25 keeps of 2299", e.getMessage());
+    // ruling 7, with ruling 18: window 600 no longer fits the 575 points (before, accepted)
+    e = assertThrows(IllegalArgumentException.class,
+        () -> GrammarVizAnomaly.checkGridFitsSeries(
+            GrammarVizAnomaly.toBoundaries("500 600 100 4 6 1 3 5 1"), 2299, 0.25));
+    assertEquals("the grid visits window sizes up to 600, which exceeds the 575 points"
         + " --subsample 0.25 keeps of 2299", e.getMessage());
     GrammarVizAnomaly.checkGridFitsSeries(
-        GrammarVizAnomaly.toBoundaries("500 600 100 4 6 1 3 5 1"), 2299, 0.25);
+        GrammarVizAnomaly.toBoundaries("475 575 100 4 6 1 3 5 1"), 2299, 0.25);
     e = assertThrows(IllegalArgumentException.class,
         () -> GrammarVizAnomaly.checkGridFitsSeries(
             GrammarVizAnomaly.toBoundaries("100 120 10 4 6 1 3 5 1"), 2299, 4e-4));
-    assertEquals("the grid visits window sizes up to 110, which exceeds the 1 point"
+    assertEquals("the grid visits window sizes up to 120, which exceeds the 1 point"
         + " --subsample 4.0E-4 keeps of 2299", e.getMessage());
   }
 
   @Test
   public void comparesTheLargestGridWindowWithTheSeries() {
-    // the smallest window, 2200, fits; 2300 does not, and on its own it aborted the whole run
+    // the smallest window, 2200, fits; 2300 and 2400 do not, and on its own each aborted the run
     IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
         () -> GrammarVizAnomaly.checkGridFitsSeries(
             GrammarVizAnomaly.toBoundaries("2200 2400 100 4 6 1 3 5 1"), 2299, Double.NaN));
-    assertEquals("the grid visits window sizes up to 2300, which exceeds the series length 2299",
+    assertEquals("the grid visits window sizes up to 2400, which exceeds the series length 2299",
         e.getMessage());
   }
 
@@ -193,6 +236,17 @@ public class TestToBoundaries {
     IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
         () -> GrammarVizAnomaly.checkGridFitsSeries(grid, 2299, 1e-9));
     assertEquals("--subsample 1.0E-9 keeps 0 of the 2299 points", e.getMessage());
+  }
+
+  @Test
+  public void rejectsAnEmptySeries() {
+    // before, "--subsample NaN keeps 0 of the 0 points" without --subsample
+    int[] grid = GrammarVizAnomaly.toBoundaries("100 120 10 4 6 1 3 5 1");
+    for (double fraction : new double[] { Double.NaN, 0.5, 1e-9 }) {
+      IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+          () -> GrammarVizAnomaly.checkGridFitsSeries(grid, 0, fraction));
+      assertEquals("the series is empty", e.getMessage());
+    }
   }
 
   @Test

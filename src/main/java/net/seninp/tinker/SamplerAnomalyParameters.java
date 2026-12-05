@@ -51,7 +51,7 @@ public class SamplerAnomalyParameters {
   @Parameter(names = "--strategy", description = "SAX numerosity reduction strategy")
   public static NumerosityReductionStrategy SAX_NR_STRATEGY = NumerosityReductionStrategy.NONE;
 
-  @Parameter(names = "--threshold", description = "SAX normalization threshold, > 0",
+  @Parameter(names = "--threshold", description = "SAX normalization threshold, finite and > 0",
       validateValueWith = NormalizationThresholdValidator.class)
   public static double SAX_NORM_THRESHOLD = 0.5;
 

@@ -154,4 +154,45 @@ public class TestGrammarVizModelLoad {
     assertTrue(status.toString(), statusContains("row limit \"abc\""));
     assertTrue(modelHasNoData());
   }
+
+  // ruling 1 (2026-12-05): NaN rows are kept and their values imputed by linear interpolation;
+  // before, the loader skipped them as non-numeric rows, so the series was shorter
+
+  @Test
+  public void nanRowsAreKeptAndImputed() throws Exception {
+    load(file("nan.txt", "NaN\n1.0\nNaN\n3.0\nvalue\n5.0\nNaN\n"), "");
+    assertArrayEquals(new double[] { 1, 1, 2, 3, 5, 5 }, lastSeries(), 0.0);
+    assertTrue(status.toString(), statusContains("replaced 3 NaN values of "));
+    assertTrue(status.toString(), statusContains("skipped 1 rows of "));
+  }
+
+  @Test
+  public void nanRowsMatchTheSharedBits() throws Exception {
+    load(file("nan-bits.txt", "1.36\nNaN\nNaN\nNaN\nNaN\n-3.7\n"), "");
+    assertArrayEquals(new double[] { 1.36, 0.3480000000000001, -0.6639999999999999,
+        -1.6760000000000004, -2.6879999999999997, -3.7 }, lastSeries(), 0.0);
+  }
+
+  @Test
+  public void nanRowsCountTowardTheRowLimit() throws Exception {
+    load(file("nan-limit.txt", "2.0\nNaN\n6.0\n8.0\n"), "2");
+    assertArrayEquals(new double[] { 2, 2 }, lastSeries(), 0.0);
+  }
+
+  @Test
+  public void aFileOfNaNOnlyLeavesNoSeries() throws Exception {
+    loadGoodFileThenReset();
+    String path = file("all-nan.txt", "NaN\nNaN\n");
+    load(path, "");
+    assertNull(lastSeries());
+    assertTrue(status.toString(), statusContains("unable to load data - " + path
+        + ": unable to impute NaN: all 2 values of the series are NaN"));
+    assertTrue(modelHasNoData());
+  }
+
+  @Test
+  public void infinityRowsAreStillSkipped() throws Exception {
+    load(file("inf.txt", "1.0\nInfinity\n2.0\n"), "");
+    assertArrayEquals(new double[] { 1, 2 }, lastSeries(), 0.0);
+  }
 }

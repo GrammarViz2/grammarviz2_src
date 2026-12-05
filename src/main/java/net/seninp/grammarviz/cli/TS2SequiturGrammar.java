@@ -12,6 +12,7 @@ import net.seninp.jmotif.sax.TSProcessor;
 import net.seninp.jmotif.sax.alphabet.NormalAlphabet;
 import net.seninp.jmotif.sax.datastructure.SAXRecords;
 import net.seninp.jmotif.sax.parallel.ParallelSAXImplementation;
+import net.seninp.util.NaNImputation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -46,7 +47,16 @@ public class TS2SequiturGrammar {
       return;
     }
     try {
-      double[] series = readTimeSeries();
+      double[] series;
+      try {
+        series = imputeNaN(readTimeSeries());
+      }
+      catch (IllegalArgumentException e) {
+        // a series of NaN only: print the reason, not a stack trace
+        System.err.println(e.getMessage());
+        System.exit(1);
+        return;
+      }
       SAXRecords saxData = discretize(series);
       String str = saxData.getSAXString(" ");
       GrammarRules rules = inferGrammarRules(series, saxData, str);
@@ -74,7 +84,8 @@ public class TS2SequiturGrammar {
    */
   static boolean parseArgs(String[] args) {
     TS2GrammarParameters params = new TS2GrammarParameters();
-    JCommander jct = new JCommander(params);
+    // an argument that starts with @ is taken literally, not as a file of arguments
+    JCommander jct = JCommander.newBuilder().addObject(params).expandAtSign(false).build();
 
     if (0 == args.length) {
       jct.usage();
@@ -156,6 +167,24 @@ public class TS2SequiturGrammar {
           TS2GrammarParameters.SAX_ALPHABET_SIZE, TS2GrammarParameters.SAX_NR_STRATEGY,
           TS2GrammarParameters.SAX_NORM_THRESHOLD);
     }
+  }
+
+  /**
+   * Replaces the NaN values of the series read by linear interpolation, before any other work,
+   * and logs how many there were.
+   *
+   * @param series the series read.
+   * @return the series with every NaN replaced.
+   * @throws IllegalArgumentException if every value is NaN.
+   */
+  static double[] imputeNaN(double[] series) {
+    int nanCount = NaNImputation.countNaN(series);
+    if (nanCount == 0) {
+      return series;
+    }
+    double[] res = NaNImputation.interpolateNaN(series);
+    consoleLogger.info("replaced " + nanCount + " NaN values by linear interpolation");
+    return res;
   }
 
   private static double[] readTimeSeries() throws SAXException, IOException {

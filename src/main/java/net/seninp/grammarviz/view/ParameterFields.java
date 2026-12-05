@@ -11,29 +11,34 @@ final class ParameterFields {
   }
 
   /**
-   * Parses the SAX window, PAA and alphabet fields. It refuses only values with which Process
-   * data failed before the check: a window below 1 (SAX fails with a sliding window, and the
-   * rule-length histogram divides by the window), a negative PAA size, and an alphabet size
-   * outside 2..20, the range NormalAlphabet supports.
+   * Parses the SAX window, PAA and alphabet fields: a window of at least 2, a PAA size of at least
+   * 1, an alphabet size in 2..20, the range NormalAlphabet supports, and, with a sliding window, a
+   * PAA size no larger than the window.
    *
-   * @param window the window size text, an integer of at least 1.
-   * @param paa the PAA size text, an integer of at least 0.
+   * @param window the window size text, an integer of at least 2.
+   * @param paa the PAA size text, an integer of at least 1.
    * @param alphabet the alphabet size text, an integer in 2..20.
+   * @param slidingWindow whether the series is discretized with a sliding window.
    * @return the window, PAA and alphabet sizes.
    * @throws IllegalArgumentException naming the first field that is not valid.
    */
-  static int[] parseSaxParameters(String window, String paa, String alphabet) {
-    int w = parseInt(window, "window size must be an integer >= 1");
-    if (w < 1) {
-      throw invalid("window size must be an integer >= 1", window);
+  static int[] parseSaxParameters(String window, String paa, String alphabet,
+      boolean slidingWindow) {
+    int w = parseInt(window, "window size must be an integer >= 2");
+    if (w < 2) {
+      throw invalid("window size must be an integer >= 2", window);
     }
-    int p = parseInt(paa, "PAA size must be an integer >= 0");
-    if (p < 0) {
-      throw invalid("PAA size must be an integer >= 0", paa);
+    int p = parseInt(paa, "PAA size must be an integer >= 1");
+    if (p < 1) {
+      throw invalid("PAA size must be an integer >= 1", paa);
     }
     int a = parseInt(alphabet, "alphabet size must be an integer in 2..20");
     if (a < 2 || a > 20) {
       throw invalid("alphabet size must be an integer in 2..20", alphabet);
+    }
+    if (slidingWindow && p > w) {
+      throw new IllegalArgumentException(
+          "PAA size must not exceed the window size " + w + ", got \"" + paa + "\"");
     }
     return new int[] { w, p, a };
   }

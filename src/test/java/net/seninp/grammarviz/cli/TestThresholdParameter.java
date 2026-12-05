@@ -11,8 +11,9 @@ import net.seninp.grammarviz.GrammarVizAnomalyParameters;
 import net.seninp.tinker.SamplerAnomalyParameters;
 
 /**
- * The CLIs' --threshold must be a number greater than 0: 0, negative values and NaN are rejected
- * while parsing, before jmotif-sax sees them.
+ * The CLIs' --threshold must be a finite number greater than 0: 0, negative values, NaN and the
+ * infinities are rejected while parsing, before jmotif-sax sees them, with one message (rulings
+ * 10 and 19 of 2026-12-05; before, +Infinity was accepted).
  */
 public class TestThresholdParameter {
 
@@ -60,13 +61,14 @@ public class TestThresholdParameter {
   private static void assertRejected(Object params, String threshold, String got) {
     ParameterException e = assertThrows(ParameterException.class,
         () -> parse(params, threshold));
-    assertEquals("normalization threshold must be > 0, got " + got, e.getMessage());
+    assertEquals("normalization threshold must be finite and > 0, got " + got, e.getMessage());
   }
 
   private static void assertRejectsZeroNegativeAndNaN(Object params) {
     assertRejected(params, "0", "0.0");
     assertRejected(params, "-0.01", "-0.01");
     assertRejected(params, "NaN", "NaN");
+    assertRejected(params, "-Infinity", "-Infinity");
   }
 
   @Test
@@ -76,11 +78,17 @@ public class TestThresholdParameter {
   }
 
   @Test
-  public void anomalyAcceptsPositiveAndInfinity() {
+  public void anomalyAcceptsPositive() {
     parse(new GrammarVizAnomalyParameters(), "0.05");
     assertEquals(0.05, GrammarVizAnomalyParameters.SAX_NORM_THRESHOLD, 0.0);
-    parse(new GrammarVizAnomalyParameters(), "Infinity");
-    assertEquals(Double.POSITIVE_INFINITY, GrammarVizAnomalyParameters.SAX_NORM_THRESHOLD, 0.0);
+    parse(new GrammarVizAnomalyParameters(), "1.0E308");
+    assertEquals(1.0E308, GrammarVizAnomalyParameters.SAX_NORM_THRESHOLD, 0.0);
+  }
+
+  @Test
+  public void anomalyRejectsInfinity() {
+    assertRejected(new GrammarVizAnomalyParameters(), "Infinity", "Infinity");
+    assertEquals(anomalyThreshold, GrammarVizAnomalyParameters.SAX_NORM_THRESHOLD, 0.0);
   }
 
   @Test
@@ -90,11 +98,17 @@ public class TestThresholdParameter {
   }
 
   @Test
-  public void ts2GrammarAcceptsPositiveAndInfinity() {
+  public void ts2GrammarAcceptsPositive() {
     parse(new TS2GrammarParameters(), "0.05");
     assertEquals(0.05, TS2GrammarParameters.SAX_NORM_THRESHOLD, 0.0);
-    parse(new TS2GrammarParameters(), "Infinity");
-    assertEquals(Double.POSITIVE_INFINITY, TS2GrammarParameters.SAX_NORM_THRESHOLD, 0.0);
+    parse(new TS2GrammarParameters(), "1.0E308");
+    assertEquals(1.0E308, TS2GrammarParameters.SAX_NORM_THRESHOLD, 0.0);
+  }
+
+  @Test
+  public void ts2GrammarRejectsInfinity() {
+    assertRejected(new TS2GrammarParameters(), "Infinity", "Infinity");
+    assertEquals(ts2GrammarThreshold, TS2GrammarParameters.SAX_NORM_THRESHOLD, 0.0);
   }
 
   @Test
@@ -104,11 +118,17 @@ public class TestThresholdParameter {
   }
 
   @Test
-  public void samplerAcceptsPositiveAndInfinity() {
+  public void samplerAcceptsPositive() {
     parse(new SamplerAnomalyParameters(), "0.05");
     assertEquals(0.05, SamplerAnomalyParameters.SAX_NORM_THRESHOLD, 0.0);
-    parse(new SamplerAnomalyParameters(), "Infinity");
-    assertEquals(Double.POSITIVE_INFINITY, SamplerAnomalyParameters.SAX_NORM_THRESHOLD, 0.0);
+    parse(new SamplerAnomalyParameters(), "1.0E308");
+    assertEquals(1.0E308, SamplerAnomalyParameters.SAX_NORM_THRESHOLD, 0.0);
+  }
+
+  @Test
+  public void samplerRejectsInfinity() {
+    assertRejected(new SamplerAnomalyParameters(), "Infinity", "Infinity");
+    assertEquals(samplerThreshold, SamplerAnomalyParameters.SAX_NORM_THRESHOLD, 0.0);
   }
 
 }

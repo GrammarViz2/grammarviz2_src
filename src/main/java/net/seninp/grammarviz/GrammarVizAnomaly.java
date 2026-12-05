@@ -40,6 +40,7 @@ import net.seninp.jmotif.sax.discord.DiscordRecords;
 import net.seninp.jmotif.sax.discord.HOTSAXImplementation;
 import net.seninp.jmotif.sax.parallel.ParallelSAXImplementation;
 import net.seninp.jmotif.sax.registry.LargeWindowAlgorithm;
+import net.seninp.util.NaNImputation;
 
 /**
  * Main executable wrapping all the discord discovery methods.
@@ -72,7 +73,8 @@ public class GrammarVizAnomaly {
   public static void main(String[] args) throws Exception {
 
     GrammarVizAnomalyParameters params = new GrammarVizAnomalyParameters();
-    JCommander jct = new JCommander(params);
+    // an argument that starts with @ is taken literally, not as a file of arguments
+    JCommander jct = JCommander.newBuilder().addObject(params).expandAtSign(false).build();
 
     if (0 == args.length) {
       jct.usage();
@@ -174,6 +176,7 @@ public class GrammarVizAnomaly {
 
       // check the window sizes against the series before any work
       try {
+        series = imputeNaN(series);
         if (AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)
             || AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
           checkGridFitsSeries(toBoundaries(GrammarVizAnomalyParameters.GRID_BOUNDARIES),
@@ -258,17 +261,19 @@ public class GrammarVizAnomaly {
       rp = new RulePruner(Arrays.copyOfRange(ts, sampleIntervalStart, sampleIntervalEnd));
     }
 
-    // iterate over the grid evaluating the grammar
+    // iterate over the grid evaluating the grammar; the maxima are inclusive, and the loop
+    // variables are long so that a maximum near Integer.MAX_VALUE cannot overflow them
     //
-    for (int WINDOW_SIZE = bounds[0]; WINDOW_SIZE < bounds[1]; WINDOW_SIZE += bounds[2]) {
-      for (int PAA_SIZE = bounds[3]; PAA_SIZE < bounds[4]; PAA_SIZE += bounds[5]) {
+    for (long WINDOW_SIZE = bounds[0]; WINDOW_SIZE <= bounds[1]; WINDOW_SIZE += bounds[2]) {
+      for (long PAA_SIZE = bounds[3]; PAA_SIZE <= bounds[4]; PAA_SIZE += bounds[5]) {
         // check for invalid cases
         if (PAA_SIZE > WINDOW_SIZE) {
           continue;
         }
-        for (int ALPHABET_SIZE = bounds[6]; ALPHABET_SIZE < bounds[7]; ALPHABET_SIZE += bounds[8]) {
-          SampledPoint p = rp.sample(WINDOW_SIZE, PAA_SIZE, ALPHABET_SIZE, giImplementation,
-              GrammarVizAnomalyParameters.SAX_NR_STRATEGY,
+        for (long ALPHABET_SIZE = bounds[6]; ALPHABET_SIZE <= bounds[7];
+            ALPHABET_SIZE += bounds[8]) {
+          SampledPoint p = rp.sample((int) WINDOW_SIZE, (int) PAA_SIZE, (int) ALPHABET_SIZE,
+              giImplementation, GrammarVizAnomalyParameters.SAX_NR_STRATEGY,
               GrammarVizAnomalyParameters.SAX_NORM_THRESHOLD);
           res.add(p);
           ///
@@ -453,17 +458,19 @@ public class GrammarVizAnomaly {
       rp = new RulePruner(Arrays.copyOfRange(ts, sampleIntervalStart, sampleIntervalEnd));
     }
 
-    // iterate over the grid evaluating the grammar
+    // iterate over the grid evaluating the grammar; the maxima are inclusive, and the loop
+    // variables are long so that a maximum near Integer.MAX_VALUE cannot overflow them
     //
-    for (int WINDOW_SIZE = bounds[0]; WINDOW_SIZE < bounds[1]; WINDOW_SIZE += bounds[2]) {
-      for (int PAA_SIZE = bounds[3]; PAA_SIZE < bounds[4]; PAA_SIZE += bounds[5]) {
+    for (long WINDOW_SIZE = bounds[0]; WINDOW_SIZE <= bounds[1]; WINDOW_SIZE += bounds[2]) {
+      for (long PAA_SIZE = bounds[3]; PAA_SIZE <= bounds[4]; PAA_SIZE += bounds[5]) {
         // check for invalid cases
         if (PAA_SIZE > WINDOW_SIZE) {
           continue;
         }
-        for (int ALPHABET_SIZE = bounds[6]; ALPHABET_SIZE < bounds[7]; ALPHABET_SIZE += bounds[8]) {
-          SampledPoint p = rp.sample(WINDOW_SIZE, PAA_SIZE, ALPHABET_SIZE, giImplementation,
-              GrammarVizAnomalyParameters.SAX_NR_STRATEGY,
+        for (long ALPHABET_SIZE = bounds[6]; ALPHABET_SIZE <= bounds[7];
+            ALPHABET_SIZE += bounds[8]) {
+          SampledPoint p = rp.sample((int) WINDOW_SIZE, (int) PAA_SIZE, (int) ALPHABET_SIZE,
+              giImplementation, GrammarVizAnomalyParameters.SAX_NR_STRATEGY,
               GrammarVizAnomalyParameters.SAX_NORM_THRESHOLD);
           res.add(p);
         }
@@ -1048,9 +1055,11 @@ public class GrammarVizAnomaly {
 
   /**
    * Converts a param string to boundaries array and checks that the grid it describes can be
-   * sampled: every step is positive, every minimum is below its maximum, the window minimum is at
-   * least 2, the PAA minimum at least 1, and every alphabet size the grid visits is in 2..20, the
-   * range NormalAlphabet supports. The maxima are exclusive.
+   * sampled: every step is positive, the window minimum is at least 2 and the PAA minimum at least
+   * 1, no minimum exceeds its maximum, every alphabet size the grid visits is in 2..20, the range
+   * NormalAlphabet supports, and the PAA minimum does not exceed the largest window size, since
+   * the grid skips a PAA size larger than the window. The maxima are inclusive, so a minimum
+   * equal to its maximum gives one value.
    * 
    * @param str nine whitespace-separated integers, Wmin Wmax Wstep Pmin Pmax Pstep Amin Amax Astep.
    * @return the nine integers.
@@ -1097,11 +1106,6 @@ public class GrammarVizAnomaly {
         throw new IllegalArgumentException("the " + names[k] + " minimum " + min
             + " exceeds its maximum " + max + ": \"" + str + "\"");
       }
-      if (min == max) {
-        // the grid loops stop before the maximum, so they would visit no point at all
-        throw new IllegalArgumentException("the " + names[k] + " minimum " + min
-            + " equals its maximum, which is exclusive, so the grid is empty: \"" + str + "\"");
-      }
     }
     int aMin = res[6];
     int aLast = lastVisited(aMin, res[7], res[8]);
@@ -1109,19 +1113,27 @@ public class GrammarVizAnomaly {
       throw new IllegalArgumentException("the grid visits alphabet sizes " + aMin + ".." + aLast
           + ", outside 2..20, the range NormalAlphabet supports: \"" + str + "\"");
     }
+    int wLast = lastVisited(res[0], res[1], res[2]);
+    if (res[3] > wLast) {
+      // every PAA size exceeds every window size, and the grid skips each such pair
+      throw new IllegalArgumentException("the PAA minimum " + res[3]
+          + " exceeds the largest window size " + wLast + ", so the grid samples no point: \""
+          + str + "\"");
+    }
     return res;
   }
 
   /**
-   * The last value a grid loop {@code for (v = min; v < max; v += step)} visits.
+   * The last value a grid loop {@code for (v = min; v <= max; v += step)} visits.
    *
-   * @param min the minimum, below max.
-   * @param max the exclusive maximum.
+   * @param min the minimum, at most max.
+   * @param max the inclusive maximum.
    * @param step the step, positive.
    * @return the largest value visited.
    */
-  private static int lastVisited(int min, int max, int step) {
-    return min + (max - 1 - min) / step * step;
+  static int lastVisited(int min, int max, int step) {
+    // long: max - min overflows an int when min is negative and max large
+    return (int) (min + ((long) max - min) / step * step);
   }
 
   /**
@@ -1140,15 +1152,22 @@ public class GrammarVizAnomaly {
   }
 
   /**
-   * Checks the sampling grid against the loaded series: --subsample must keep at least one
-   * point, and no window the grid visits may be longer than the sample.
+   * Checks the sampling grid against the loaded series: the series must not be empty,
+   * --subsample must keep at least one point, and no window the grid visits may be longer than
+   * the sample. The checks, their order and their messages are jMotif/GI's
+   * (GridBoundariesValidator.checkGridFitsSeries).
    *
    * @param bounds the grid, as {@link #toBoundaries(String)} returns it.
    * @param seriesLength the length of the series.
    * @param fraction the --subsample fraction, NaN if not set.
-   * @throws IllegalArgumentException if the sample is empty or a window does not fit it.
+   * @throws IllegalArgumentException if the series or the sample is empty or a window does not
+   *     fit the sample.
    */
   static void checkGridFitsSeries(int[] bounds, int seriesLength, double fraction) {
+    if (seriesLength == 0) {
+      // before --subsample's check, whose message would name a fraction that may not be set
+      throw new IllegalArgumentException("the series is empty");
+    }
     int sample = sampleLength(seriesLength, fraction);
     if (sample == 0) {
       throw new IllegalArgumentException(
@@ -1162,6 +1181,24 @@ public class GrammarVizAnomaly {
       throw new IllegalArgumentException(
           "the grid visits window sizes up to " + wLast + ", which exceeds " + of);
     }
+  }
+
+  /**
+   * Replaces the NaN values of the series read by linear interpolation, before any other work,
+   * and logs how many there were.
+   *
+   * @param series the series read.
+   * @return the series with every NaN replaced.
+   * @throws IllegalArgumentException if every value is NaN.
+   */
+  static double[] imputeNaN(double[] series) {
+    int nanCount = NaNImputation.countNaN(series);
+    if (nanCount == 0) {
+      return series;
+    }
+    double[] res = NaNImputation.interpolateNaN(series);
+    LOGGER.info("replaced " + nanCount + " NaN values by linear interpolation");
+    return res;
   }
 
   /**

@@ -22,6 +22,7 @@ import net.seninp.jmotif.sax.datastructure.SAXRecords;
 import net.seninp.jmotif.sax.discord.DiscordRecord;
 import net.seninp.jmotif.sax.discord.DiscordRecords;
 import net.seninp.jmotif.sax.parallel.ParallelSAXImplementation;
+import net.seninp.util.NaNImputation;
 import net.seninp.util.StackTrace;
 
 public class SamplerAnomaly {
@@ -41,7 +42,8 @@ public class SamplerAnomaly {
     try {
 
       SamplerAnomalyParameters params = new SamplerAnomalyParameters();
-      JCommander jct = new JCommander(params);
+      // an argument that starts with @ is taken literally, not as a file of arguments
+      JCommander jct = JCommander.newBuilder().addObject(params).expandAtSign(false).build();
 
       if (0 == args.length) {
         jct.usage();
@@ -77,6 +79,18 @@ public class SamplerAnomaly {
         //
         String dataFName = SamplerAnomalyParameters.IN_FILE;
         double[] ts = TSProcessor.readFileColumn(dataFName, 0, 0);
+        int nanCount = NaNImputation.countNaN(ts);
+        if (nanCount > 0) {
+          try {
+            ts = NaNImputation.interpolateNaN(ts);
+          }
+          catch (IllegalArgumentException e) {
+            // a series of NaN only: print the reason, not a stack trace
+            System.err.println(e.getMessage());
+            System.exit(-1);
+          }
+          LOGGER.info("replaced " + nanCount + " NaN values by linear interpolation");
+        }
 
         // infer the grammar
         //

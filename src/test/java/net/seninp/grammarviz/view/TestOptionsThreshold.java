@@ -11,7 +11,8 @@ import net.seninp.grammarviz.logic.CoverageCountStrategy;
 import net.seninp.grammarviz.session.UserSession;
 
 /**
- * The options dialog's normalization threshold must be a number greater than 0, read as typed.
+ * The options dialog's normalization threshold must be a finite number greater than 0, read as
+ * typed.
  * The pane is built headless. The dialog itself (a JDialog) needs a display: that it shows the
  * warning and stays open is not tested here; {@link GrammarvizOptionsPane#saveValues}, which
  * it calls and which decides what is saved, is.
@@ -29,7 +30,7 @@ public class TestOptionsThreshold {
     GrammarvizOptionsPane pane = paneShowing(threshold);
     IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
         pane::getNormalizationThreshold);
-    assertEquals("normalization threshold must be > 0, got " + got, e.getMessage());
+    assertEquals("normalization threshold must be finite and > 0, got " + got, e.getMessage());
   }
 
   @Test
@@ -40,17 +41,24 @@ public class TestOptionsThreshold {
   }
 
   @Test
-  public void acceptsPositiveAndInfinity() {
+  public void acceptsPositive() {
     assertEquals(0.05, paneShowing(0.05).getNormalizationThreshold(), 0.0);
-    assertEquals(Double.POSITIVE_INFINITY,
-        paneShowing(Double.POSITIVE_INFINITY).getNormalizationThreshold(), 0.0);
+    assertEquals(1.0E308, paneShowing(1.0E308).getNormalizationThreshold(), 0.0);
+  }
+
+  @Test
+  public void rejectsInfinity() {
+    // rulings 10 and 19 (2026-12-05): before, +Infinity was saved
+    assertRejected(Double.POSITIVE_INFINITY, "Infinity");
+    assertRejected(Double.NEGATIVE_INFINITY, "-Infinity");
   }
 
   @Test
   public void rejectsText() {
     IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
         () -> GrammarvizOptionsPane.parseNormalizationThreshold("abc"));
-    assertEquals("normalization threshold must be a number > 0, got \"abc\"", e.getMessage());
+    assertEquals("normalization threshold must be a finite number > 0, got \"abc\"",
+        e.getMessage());
     assertEquals(0.01, GrammarvizOptionsPane.parseNormalizationThreshold(" 0.01 "), 0.0);
   }
 
@@ -62,7 +70,8 @@ public class TestOptionsThreshold {
     assertEquals(0.05, GrammarvizOptionsPane.parseNormalizationThreshold("0.05"), 0.0);
     IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
         () -> GrammarvizOptionsPane.parseNormalizationThreshold("0,05"));
-    assertEquals("normalization threshold must be a number > 0, got \"0,05\"", e.getMessage());
+    assertEquals("normalization threshold must be a finite number > 0, got \"0,05\"",
+        e.getMessage());
   }
 
   @Test
@@ -116,7 +125,7 @@ public class TestOptionsThreshold {
   public void saveRejectsABadThresholdAndWritesNothing() throws ParseException {
     GrammarvizOptionsPane pane = paneWithNonDefaults();
     UserSession defaults = new UserSession();
-    for (String bad : new String[] { "0", "-0.01", "NaN", "0,05", "abc" }) {
+    for (String bad : new String[] { "0", "-0.01", "NaN", "Infinity", "0,05", "abc" }) {
       UserSession session = new UserSession();
       type(bad);
       assertThrows(bad, IllegalArgumentException.class, () -> pane.saveValues(session));

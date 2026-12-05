@@ -15,13 +15,16 @@ import net.seninp.grammarviz.GrammarVizAnomaly;
 import net.seninp.tinker.SamplerAnomaly;
 
 /**
- * Runs each CLI in a child JVM with --threshold 0: stderr must be the one-line message with no
- * stack trace, and the exit code the one the CLI's other parsing errors use. The CLIs call
- * System.exit, so they cannot run in the test JVM.
+ * Runs each CLI in a child JVM with --threshold 0 and Infinity: stderr must be the one-line
+ * message with no stack trace, and the exit code the one the CLI's other parsing errors use. The
+ * CLIs call System.exit, so they cannot run in the test JVM. Before rulings 10 and 19
+ * (2026-12-05), Infinity was accepted.
  */
 public class TestCliThresholdExit {
 
-  private static final String MESSAGE = "normalization threshold must be > 0, got 0.0";
+  private static final String MESSAGE = "normalization threshold must be finite and > 0, got 0.0";
+  private static final String INFINITY_MESSAGE =
+      "normalization threshold must be finite and > 0, got Infinity";
 
   /** The child's exit code and stderr lines. */
   private static final class Result {
@@ -71,7 +74,11 @@ public class TestCliThresholdExit {
   }
 
   private static void assertMessageOnly(Result r) {
-    assertEquals(String.join("\n", r.stderr), Arrays.asList(MESSAGE), r.stderr);
+    assertMessageOnly(r, MESSAGE);
+  }
+
+  private static void assertMessageOnly(Result r, String message) {
+    assertEquals(String.join("\n", r.stderr), Arrays.asList(message), r.stderr);
   }
 
   @Test(timeout = 120000)
@@ -93,6 +100,19 @@ public class TestCliThresholdExit {
     Result r = run(SamplerAnomaly.class, "--threshold", "0");
     assertMessageOnly(r);
     // System.exit(-1): 255 on Linux and macOS, -1 on Windows
+    assertEquals(255, r.exitCode & 0xFF);
+  }
+
+  @Test(timeout = 120000)
+  public void infinityGetsTheSameMessageAndExitCode() throws Exception {
+    Result r = run(GrammarVizAnomaly.class, "--threshold", "Infinity");
+    assertMessageOnly(r, INFINITY_MESSAGE);
+    assertEquals(1, r.exitCode);
+    r = run(TS2SequiturGrammar.class, "--threshold", "Infinity");
+    assertMessageOnly(r, INFINITY_MESSAGE);
+    assertEquals(1, r.exitCode);
+    r = run(SamplerAnomaly.class, "--threshold", "Infinity");
+    assertMessageOnly(r, INFINITY_MESSAGE);
     assertEquals(255, r.exitCode & 0xFF);
   }
 

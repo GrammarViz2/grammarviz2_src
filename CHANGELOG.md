@@ -36,6 +36,50 @@ master cannot be mistaken for the released jar.
   scripts still name the fat jar `grammarviz2-0.0.1-SNAPSHOT-jar-with-dependencies.jar`.
 
 ### Fixed
+- **RRASAMPLED and EXPERIMENT reject the remaining grids that cannot run (GV-2).** Since the
+  sampler was added (a9356cb, 2015; first released in grammarviz2-1.0.0), a grid with a PAA
+  minimum of 0 ended in `ArrayIndexOutOfBoundsException` and a negative one in
+  `NegativeArraySizeException`; a range whose minimum equals its maximum visits no point, so
+  the CLI logged "no valid parameter samples" and exited 0; window minima below 2, negative
+  ones included, were accepted; and a grid window longer than the series, or than the part
+  `--subsample` keeps (including a fraction that keeps 0 points), ended in `SAXException`. The
+  CLI now prints one line and exits 1, as for the other grid errors: before reading the data
+  for the grid itself (`the PAA minimum must be at least 1, got 0: "..."`,
+  `the window minimum 100 equals its maximum, which is exclusive, so the grid is empty: "..."`,
+  `the window minimum must be at least 2, got -10: "..."`), and right after reading it for the
+  series length (`the grid visits window sizes up to 3000, which exceeds the series length
+  2299`, `--subsample 1.0E-9 keeps 0 of the 2299 points`). The wording matches jMotif/GI's
+  RulePrunerPrinter. BRUTEFORCE, HOTSAX, RRA and RRAPRUNED check `-w` against the series the
+  same way (`the window size 3000 exceeds the series length 2299`); before, they ended in
+  `SAXException` or, in BRUTEFORCE, a `RuntimeException`. **Some grids that ran now fail:** a
+  window minimum of 0, 1 or below (`0 20 10 2 4 1 3 5 1`) used to run on the windows of at
+  least 2 that the grid visits, because the PAA loop skipped the others. A grid in which every
+  PAA size exceeds every window size is still accepted and exits 0 with "no valid parameter
+  samples"; that waits for a ruling. Valid grids give the same output as before.
+- **Missing input and output options give one line (GV-9).** In every release with these CLIs
+  (from grammarviz2-1.0.0), `GrammarVizAnomaly` without `-i` and `TS2SequiturGrammar` without
+  `-d` or `-o` ended in a `NullPointerException` stack trace. The options are now required:
+  the CLIs print `The following option is required: [--data | -i]` (JCommander's message) and
+  exit 1. `--help` works without them. `TS2SequiturGrammar` also checks, before reading the
+  data, that `-o` names a file in an existing, writable directory
+  (`cannot write the output file /nonexistent-dir/out.txt: the directory /nonexistent-dir does
+  not exist`, exit 1); since the converter was added (6422a34, 2017), `RulesWriter` logged the
+  failed write and the CLI exited 0. A write that fails later, for example on a full disk, is
+  still only logged, because `RulesWriter.write` catches the `IOException`.
+- **The GUI checks its SAX and cluster fields (GV-17).** Since the first GUI, Process data read
+  the window, PAA and alphabet fields with `Integer.valueOf` and the cluster dialog read its
+  two thresholds with `Double.parseDouble`. Text that was not a number ended the action with a
+  `NumberFormatException` on the event thread, after the fields read before it had been saved
+  in the session; out-of-range values such as PAA 0 or alphabet 25 reached the model. The view
+  now shows a message (`PAA size must be an integer >= 1, got "0"`) and keeps the session's
+  settings. The rules: window an integer >= 2, PAA an integer >= 1, alphabet an integer in
+  2..20; length threshold a number >= 0, overlap threshold a number in [0, 1]. Leading and
+  trailing spaces in the SAX fields are now accepted. The window is not checked against the
+  series length, and PAA larger than the window is accepted, as before.
+- **CLI tests kill their child JVMs.** `TestCliOptionsExit` killed the child when `waitFor`
+  timed out but not when the test's own timeout interrupted the wait, and
+  `TestCliThresholdExit` killed it in neither case, so a hanging CLI outlived the build. Both
+  now kill it in both cases.
 - **The Options dialog shows the session's output names.** It loaded only the rule-density
   file name. The grammar file, anomalies file and charts folder fields kept the text last typed
   into them, even after Cancel (empty text on the first open), and Save wrote that text into the

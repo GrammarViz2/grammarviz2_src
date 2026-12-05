@@ -19,12 +19,18 @@ public class TestThresholdParameter {
   private double anomalyThreshold;
   private double ts2GrammarThreshold;
   private double samplerThreshold;
+  private String anomalyIn;
+  private String ts2GrammarIn;
+  private String ts2GrammarOut;
 
   @Before
   public void saveParams() {
     anomalyThreshold = GrammarVizAnomalyParameters.SAX_NORM_THRESHOLD;
     ts2GrammarThreshold = TS2GrammarParameters.SAX_NORM_THRESHOLD;
     samplerThreshold = SamplerAnomalyParameters.SAX_NORM_THRESHOLD;
+    anomalyIn = GrammarVizAnomalyParameters.IN_FILE;
+    ts2GrammarIn = TS2GrammarParameters.IN_FILE;
+    ts2GrammarOut = TS2GrammarParameters.OUT_FILE;
   }
 
   @After
@@ -33,10 +39,22 @@ public class TestThresholdParameter {
     GrammarVizAnomalyParameters.SAX_NORM_THRESHOLD = anomalyThreshold;
     TS2GrammarParameters.SAX_NORM_THRESHOLD = ts2GrammarThreshold;
     SamplerAnomalyParameters.SAX_NORM_THRESHOLD = samplerThreshold;
+    GrammarVizAnomalyParameters.IN_FILE = anomalyIn;
+    TS2GrammarParameters.IN_FILE = ts2GrammarIn;
+    TS2GrammarParameters.OUT_FILE = ts2GrammarOut;
   }
 
   private static void parse(Object params, String threshold) {
-    new JCommander(params).parse("--threshold", threshold);
+    // the input and output files are required options
+    if (params instanceof GrammarVizAnomalyParameters) {
+      new JCommander(params).parse("-i", "in.txt", "--threshold", threshold);
+    }
+    else if (params instanceof TS2GrammarParameters) {
+      new JCommander(params).parse("-d", "in.txt", "-o", "out.txt", "--threshold", threshold);
+    }
+    else {
+      new JCommander(params).parse("--threshold", threshold);
+    }
   }
 
   private static void assertRejected(Object params, String threshold, String got) {

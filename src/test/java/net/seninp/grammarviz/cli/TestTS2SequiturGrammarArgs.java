@@ -1,8 +1,12 @@
 package net.seninp.grammarviz.cli;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import java.io.File;
 import org.junit.Test;
+import com.beust.jcommander.ParameterException;
 
 /**
  * The converter must stop after printing its usage text. Before 3.0.7 it went on to read a null
@@ -19,6 +23,19 @@ public class TestTS2SequiturGrammarArgs {
   public void testHelpOnlyPrintsUsage() {
     assertFalse(TS2SequiturGrammar.parseArgs(new String[] { "-h" }));
     assertFalse(TS2SequiturGrammar.parseArgs(new String[] { "--help" }));
+  }
+
+  @Test
+  public void testOutputFileMustBeWritable() {
+    // GV-9: before, RulesWriter logged the failed write and the converter exited 0
+    ParameterException e = assertThrows(ParameterException.class,
+        () -> TS2SequiturGrammar.checkOutputFile("target"));
+    assertEquals("cannot write the output file target: it is a directory", e.getMessage());
+    String out = "target/no-such-dir/out.txt";
+    e = assertThrows(ParameterException.class, () -> TS2SequiturGrammar.checkOutputFile(out));
+    assertEquals("cannot write the output file " + out + ": the directory "
+        + new File(out).getAbsoluteFile().getParentFile() + " does not exist", e.getMessage());
+    TS2SequiturGrammar.checkOutputFile("target/out.txt");
   }
 
   @Test

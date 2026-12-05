@@ -2,6 +2,7 @@ package net.seninp.grammarviz.cli;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -54,7 +55,11 @@ public class TestCliOptionsExit {
       pb.environment().remove("JAVA_TOOL_OPTIONS");
       pb.environment().remove("JDK_JAVA_OPTIONS");
       Process p = pb.start();
-      assertTrue(mainClass.getSimpleName() + " did not exit", p.waitFor(60, TimeUnit.SECONDS));
+      if (!p.waitFor(60, TimeUnit.SECONDS)) {
+        // kill the child, which would otherwise outlive the test and the build
+        p.destroyForcibly().waitFor();
+        fail(mainClass.getSimpleName() + " did not exit within 60 s");
+      }
       return new Result(p.exitValue(), Files.readAllLines(out.toPath(), StandardCharsets.UTF_8),
           Files.readAllLines(err.toPath(), StandardCharsets.UTF_8));
     }

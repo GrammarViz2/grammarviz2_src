@@ -107,15 +107,20 @@ master cannot be mistaken for the released jar.
   and `Infinity` are saved as typed, and text that is not a number, such as `0,05`, gets the
   warning (`normalization threshold must be a number > 0, got "0,05"`). The field shows the
   session's value with `Double.toString`, which reads back to the same value.
-- **The CLIs reject unknown options.** Since the CLIs were added, JCommander put every
-  argument they did not recognise into an unused list, so `--bogus 5`, a stray word or `--threshold=0.5`
-  (JCommander reads only `--threshold 0.5`) was ignored and the CLI ran on its defaults with
-  exit 0. `SamplerAnomaly --help` was ignored the same way and ended in a
-  `NullPointerException`. The three CLIs now stop while parsing the arguments and print one
-  line without a stack trace, `unknown option: --bogus` or `unexpected argument: stray`, and
-  exit with the codes of their other parsing errors (`GrammarVizAnomaly` and
-  `TS2SequiturGrammar` 1, `SamplerAnomaly` 255). `SamplerAnomaly --help` and `-h` print the
-  usage and exit 0, as the other two already did. A bad `-b` or `--subsample` with
+- **The CLIs reject unknown options.** In every release with these CLIs (from
+  grammarviz2-1.0.0, 2021), JCommander put every argument they did not recognise into an
+  unused list, so `--bogus 5`, a stray word or `--threshold=0.5` (JCommander reads only
+  `--threshold 0.5`) was ignored and the CLI ran on its defaults with exit 0. Before that
+  release the CLIs existed only on master and in the 2015 tag `cli_pre-release`, with
+  JCommander 1.48, which rejected an unknown option with `ParameterException: Unknown option`
+  and ignored only stray words; f276598 (2021-12-29) moved to 1.78, which ignores both.
+  `SamplerAnomaly --help` was ignored the same way: with `-d` and `-o` the run went ahead,
+  and without one of them it ended in a `NullPointerException`. The three CLIs now stop
+  while parsing the arguments and print one line without a stack trace,
+  `unknown option: --bogus` or `unexpected argument: stray`, and exit with the codes of their
+  other parsing errors (`GrammarVizAnomaly` and `TS2SequiturGrammar` 1, `SamplerAnomaly`
+  255). `SamplerAnomaly --help` and `-h` print the usage and exit 0, as the other two already
+  did. A bad `-b` or `--subsample` with
   `RRASAMPLED` or `EXPERIMENT` (GV-2 above) now also prints only its message, with exit 1 as
   before; it printed the `IllegalArgumentException` with a stack trace. The other algorithms
   still ignore `-b` and `--subsample`. Valid command lines give the same output as before.

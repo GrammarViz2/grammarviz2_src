@@ -34,6 +34,9 @@ The checker exits 0. With `--strict` it exits 1 if any automatic check hits. `--
 at a checkout of the PR head for whole-file checks; with `--pr` the checker reads those files
 from GitHub, and with `--diff` alone it reads only files the diff adds.
 
+The automatic checks read added lines only, so code a PR leaves unchanged is not checked. Lines
+of changelogs and other prose files are also matched across one line break; code lines are not.
+
 CI runs the tests below and the checker on each pull request in this repository
 (`.github/workflows/pr-check.yml`). The job is not a required check.
 

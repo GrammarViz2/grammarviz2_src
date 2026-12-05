@@ -1077,6 +1077,8 @@ public class GrammarVizAnomaly {
       }
     }
     String[] names = { "window", "PAA", "alphabet" };
+    // the same checks, in the same order, as jMotif/GI's GridBoundariesValidator
+    int[] lowest = { 2, 1 };
     for (int k = 0; k < 3; k++) {
       int min = res[3 * k];
       int max = res[3 * k + 1];
@@ -1085,6 +1087,11 @@ public class GrammarVizAnomaly {
         // a step of 0 or less never reaches the maximum: the grid loop would not end
         throw new IllegalArgumentException(
             "the " + names[k] + " step must be positive, got " + step + ": \"" + str + "\"");
+      }
+      // the alphabet's lower bound is checked below, with its upper bound
+      if (k < 2 && min < lowest[k]) {
+        throw new IllegalArgumentException("the " + names[k] + " minimum must be at least "
+            + lowest[k] + ", got " + min + ": \"" + str + "\"");
       }
       if (min > max) {
         throw new IllegalArgumentException("the " + names[k] + " minimum " + min
@@ -1095,14 +1102,6 @@ public class GrammarVizAnomaly {
         throw new IllegalArgumentException("the " + names[k] + " minimum " + min
             + " equals its maximum, which is exclusive, so the grid is empty: \"" + str + "\"");
       }
-    }
-    if (res[0] < 2) {
-      throw new IllegalArgumentException(
-          "the window minimum must be at least 2, got " + res[0] + ": \"" + str + "\"");
-    }
-    if (res[3] < 1) {
-      throw new IllegalArgumentException(
-          "the PAA minimum must be at least 1, got " + res[3] + ": \"" + str + "\"");
     }
     int aMin = res[6];
     int aLast = lastVisited(aMin, res[7], res[8]);
@@ -1158,7 +1157,8 @@ public class GrammarVizAnomaly {
     int wLast = lastVisited(bounds[0], bounds[1], bounds[2]);
     if (wLast > sample) {
       String of = Double.isNaN(fraction) ? "the series length " + seriesLength
-          : "the " + sample + " points --subsample " + fraction + " keeps of " + seriesLength;
+          : "the " + sample + (sample == 1 ? " point" : " points") + " --subsample " + fraction
+              + " keeps of " + seriesLength;
       throw new IllegalArgumentException(
           "the grid visits window sizes up to " + wLast + ", which exceeds " + of);
     }

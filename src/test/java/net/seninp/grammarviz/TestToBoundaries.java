@@ -128,6 +128,17 @@ public class TestToBoundaries {
   }
 
   @Test
+  public void checksInGisOrderWhenAGridHasTwoFaults() {
+    // jMotif/GI's GridBoundariesValidator checks each field's lowest minimum before its order
+    assertRejected("the window minimum must be at least 2, got 0", "0 0 10 4 6 1 3 5 1");
+    assertRejected("the window minimum must be at least 2, got -5", "-5 -20 10 4 6 1 3 5 1");
+    assertRejected("the window minimum must be at least 2, got 1", "1 130 10 5 3 1 3 5 1");
+    assertRejected("the window minimum must be at least 2, got 1", "1 1 10 4 6 1 3 5 1");
+    assertRejected("the PAA minimum must be at least 1, got 0", "100 120 10 0 0 1 3 5 1");
+    assertRejected("the PAA minimum must be at least 1, got -1", "100 120 10 -1 -1 1 3 5 1");
+  }
+
+  @Test
   public void rejectsNegativeAlphabetMinimum() {
     assertRejected("the grid visits alphabet sizes -3..3, outside 2..20, the range"
         + " NormalAlphabet supports", "100 120 10 4 6 1 -3 5 3");
@@ -159,6 +170,21 @@ public class TestToBoundaries {
         + " --subsample 0.25 keeps of 2299", e.getMessage());
     GrammarVizAnomaly.checkGridFitsSeries(
         GrammarVizAnomaly.toBoundaries("500 600 100 4 6 1 3 5 1"), 2299, 0.25);
+    e = assertThrows(IllegalArgumentException.class,
+        () -> GrammarVizAnomaly.checkGridFitsSeries(
+            GrammarVizAnomaly.toBoundaries("100 120 10 4 6 1 3 5 1"), 2299, 4e-4));
+    assertEquals("the grid visits window sizes up to 110, which exceeds the 1 point"
+        + " --subsample 4.0E-4 keeps of 2299", e.getMessage());
+  }
+
+  @Test
+  public void comparesTheLargestGridWindowWithTheSeries() {
+    // the smallest window, 2200, fits; 2300 does not, and on its own it aborted the whole run
+    IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        () -> GrammarVizAnomaly.checkGridFitsSeries(
+            GrammarVizAnomaly.toBoundaries("2200 2400 100 4 6 1 3 5 1"), 2299, Double.NaN));
+    assertEquals("the grid visits window sizes up to 2300, which exceeds the series length 2299",
+        e.getMessage());
   }
 
   @Test

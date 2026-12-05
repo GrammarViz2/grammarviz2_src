@@ -5,6 +5,10 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.Assume;
 import org.junit.Test;
 import com.beust.jcommander.ParameterException;
 
@@ -36,6 +40,25 @@ public class TestTS2SequiturGrammarArgs {
     assertEquals("cannot write the output file " + out + ": the directory "
         + new File(out).getAbsoluteFile().getParentFile() + " does not exist", e.getMessage());
     TS2SequiturGrammar.checkOutputFile("target/out.txt");
+  }
+
+  @Test
+  public void testOutputDirectoryMustBeWritable() throws IOException {
+    Path dir = Files.createTempDirectory("ts2grammar-readonly");
+    File d = dir.toFile();
+    try {
+      // as root, or on Windows, a directory stays writable: nothing to test there
+      Assume.assumeTrue(d.setWritable(false) && !Files.isWritable(dir));
+      String out = dir.resolve("out.txt").toString();
+      ParameterException e = assertThrows(ParameterException.class,
+          () -> TS2SequiturGrammar.checkOutputFile(out));
+      assertEquals("cannot write the output file " + out + ": the directory " + d
+          + " is not writable", e.getMessage());
+    }
+    finally {
+      d.setWritable(true);
+      Files.delete(dir);
+    }
   }
 
   @Test

@@ -11,23 +11,25 @@ final class ParameterFields {
   }
 
   /**
-   * Parses the SAX window, PAA and alphabet fields.
+   * Parses the SAX window, PAA and alphabet fields. It refuses only values with which Process
+   * data failed before the check: a window below 1 (SAX fails with a sliding window, and the
+   * rule-length histogram divides by the window), a negative PAA size, and an alphabet size
+   * outside 2..20, the range NormalAlphabet supports.
    *
-   * @param window the window size text, an integer of at least 2.
-   * @param paa the PAA size text, an integer of at least 1.
-   * @param alphabet the alphabet size text, an integer in 2..20, the range NormalAlphabet
-   *     supports.
+   * @param window the window size text, an integer of at least 1.
+   * @param paa the PAA size text, an integer of at least 0.
+   * @param alphabet the alphabet size text, an integer in 2..20.
    * @return the window, PAA and alphabet sizes.
    * @throws IllegalArgumentException naming the first field that is not valid.
    */
   static int[] parseSaxParameters(String window, String paa, String alphabet) {
-    int w = parseInt(window, "window size must be an integer >= 2");
-    if (w < 2) {
-      throw invalid("window size must be an integer >= 2", window);
+    int w = parseInt(window, "window size must be an integer >= 1");
+    if (w < 1) {
+      throw invalid("window size must be an integer >= 1", window);
     }
-    int p = parseInt(paa, "PAA size must be an integer >= 1");
-    if (p < 1) {
-      throw invalid("PAA size must be an integer >= 1", paa);
+    int p = parseInt(paa, "PAA size must be an integer >= 0");
+    if (p < 0) {
+      throw invalid("PAA size must be an integer >= 0", paa);
     }
     int a = parseInt(alphabet, "alphabet size must be an integer in 2..20");
     if (a < 2 || a > 20) {
@@ -37,23 +39,18 @@ final class ParameterFields {
   }
 
   /**
-   * Parses the cluster dialog's thresholds.
+   * Parses the cluster dialog's thresholds. Any number is accepted, as before: clustering ran
+   * with every value (a negative or NaN length threshold groups as 0 does, and the overlap
+   * threshold is not used at present).
    *
-   * @param length the length threshold text, a fraction of the motif length: a number >= 0.
-   * @param overlap the overlap threshold text, a fraction: a number in [0, 1].
+   * @param length the length threshold text, a number.
+   * @param overlap the overlap threshold text, a number.
    * @return the length and overlap thresholds.
-   * @throws IllegalArgumentException naming the first threshold that is not valid.
+   * @throws IllegalArgumentException naming the first threshold that is not a number.
    */
   static double[] parseClusterThresholds(String length, String overlap) {
-    double l = parseDouble(length, "length threshold must be a number >= 0");
-    // !(l >= 0) also rejects NaN
-    if (!(l >= 0)) {
-      throw invalid("length threshold must be a number >= 0", length);
-    }
-    double o = parseDouble(overlap, "overlap threshold must be a number in [0, 1]");
-    if (!(o >= 0 && o <= 1)) {
-      throw invalid("overlap threshold must be a number in [0, 1]", overlap);
-    }
+    double l = parseDouble(length, "length threshold must be a number");
+    double o = parseDouble(overlap, "overlap threshold must be a number");
     return new double[] { l, o };
   }
 

@@ -71,6 +71,22 @@ master cannot be mistaken for the released jar.
   debug lines. The jar now carries an INFO configuration in the same console format
   (`src/assembly/logback.xml`, added by a custom assembly descriptor). The library jar on
   Maven Central still carries none. `-Dlogback.configurationFile=<file>` overrides it.
+- **The normalization threshold must be > 0.** Since the options were added (the GUI field in
+  1.0, the CLI options in 2015), `GrammarVizAnomaly`, `TS2SequiturGrammar`, the tinker tool
+  `SamplerAnomaly` and the GUI's Options dialog accepted any z-normalization threshold. At 0,
+  a negative value or NaN, jmotif-sax 2.0.3 divides a flat window by its standard deviation
+  of 0 and maps the NaN values to the letter `a`. On ecg0606 with 200 points of 0.5 inserted
+  at 1000 (window 100, PAA 4, alphabet 4) the window at 1050 became `aaaa` instead of `cccc`;
+  RRA's first discord, at 1005, had a nearest-neighbour distance of 0.110 at 0 and -0.01
+  where 0.01 gives 0.474, and at NaN the second discord moved from 419 to 1177. The CLIs
+  exited 0 with no warning. They now stop while parsing the arguments, print
+  `normalization threshold must be > 0, got 0.0` (the value given) without a stack trace, and
+  exit non-zero: `GrammarVizAnomaly` and `TS2SequiturGrammar` 1, `SamplerAnomaly` 255, the
+  codes their other parsing errors use. Their other parsing errors, such as
+  `--threshold abc`, now also print only the message. The Options dialog shows the message,
+  stays open and saves nothing, so the session keeps its threshold; before, it saved the
+  value. `+Infinity` is still accepted. Passing 0 now fails; the defaults (CLI 0.01,
+  GUI 0.05) are unchanged. The check matches jmotif-sax's pending rule (jMotif/SAX#46).
 
 ### Changed
 - **Library users no longer inherit Logback (GV-10).** `logback-classic` reached every project

@@ -7,6 +7,7 @@ import java.awt.event.ActionListener;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -69,6 +70,18 @@ class GrammarvizOptionsDialog extends JDialog implements ActionListener {
   public void actionPerformed(ActionEvent e) {
     if (OK_BUTTON_TEXT.equalsIgnoreCase(e.getActionCommand())) {
 
+      // check the threshold before saving anything; on a bad value keep the dialog open and
+      // the session as it was, as GrammarvizGuesserDialog does
+      double threshold;
+      try {
+        threshold = this.optionPane.getNormalizationThreshold();
+      }
+      catch (IllegalArgumentException ex) {
+        JOptionPane.showMessageDialog(this, ex.getMessage(), "Invalid parameters",
+            JOptionPane.WARNING_MESSAGE);
+        return;
+      }
+
       StringBuffer logStr = new StringBuffer("new params selected: ");
 
       // collect settings
@@ -78,8 +91,8 @@ class GrammarvizOptionsDialog extends JDialog implements ActionListener {
       this.session.giAlgorithm = this.optionPane.getSelectedAlgorithmValue();
       logStr.append(", GI algorithm: ").append(this.optionPane.getSelectedAlgorithmValue());
 
-      this.session.normalizationThreshold = this.optionPane.getNormalizationThreshold();
-      logStr.append(", norm threshold: ").append(this.optionPane.getNormalizationThreshold());
+      this.session.normalizationThreshold = threshold;
+      logStr.append(", norm threshold: ").append(threshold);
 
       // the output file names
       this.session.grammarOutputFileName = this.optionPane.getGrammarOutputFileName();

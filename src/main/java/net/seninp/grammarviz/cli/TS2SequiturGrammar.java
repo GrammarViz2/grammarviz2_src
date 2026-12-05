@@ -1,6 +1,7 @@
 package net.seninp.grammarviz.cli;
 
 import com.beust.jcommander.JCommander;
+import com.beust.jcommander.ParameterException;
 import net.seninp.gi.logic.GrammarRules;
 import net.seninp.gi.rulepruner.RulePrunerFactory;
 import net.seninp.gi.sequitur.SAXRule;
@@ -30,7 +31,16 @@ public class TS2SequiturGrammar {
   private static ParallelSAXImplementation psax = new ParallelSAXImplementation();
 
   public static void main(String[] args) throws Exception {
-    if (!parseArgs(args)) {
+    boolean run = false;
+    try {
+      run = parseArgs(args);
+    }
+    catch (ParameterException e) {
+      // a bad argument such as --threshold 0: print the reason, not a stack trace
+      System.err.println(e.getMessage());
+      System.exit(1);
+    }
+    if (!run) {
       return;
     }
     try {

@@ -10,6 +10,7 @@ import java.util.Arrays;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.beust.jcommander.JCommander;
+import com.beust.jcommander.ParameterException;
 import net.seninp.gi.logic.GrammarRules;
 import net.seninp.gi.logic.RuleInterval;
 import net.seninp.gi.repair.RePairFactory;
@@ -124,6 +125,11 @@ public class SamplerAnomaly {
         bw.close();
 
       }
+    }
+    catch (ParameterException e) {
+      // a bad argument such as --threshold 0: print the reason, not a stack trace
+      System.err.println(e.getMessage());
+      System.exit(-1);
     }
     catch (Exception e) {
       System.err.println("error occured while parsing parameters " + Arrays.toString(args) + CR

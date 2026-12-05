@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import com.beust.jcommander.Parameter;
 import net.seninp.gi.GIAlgorithm;
+import net.seninp.grammarviz.cli.NormalizationThresholdValidator;
 import net.seninp.jmotif.sax.NumerosityReductionStrategy;
 
 /**
@@ -46,7 +47,8 @@ public class SamplerAnomalyParameters {
   @Parameter(names = "--strategy", description = "SAX numerosity reduction strategy")
   public static NumerosityReductionStrategy SAX_NR_STRATEGY = NumerosityReductionStrategy.NONE;
 
-  @Parameter(names = "--threshold", description = "SAX normalization threshold")
+  @Parameter(names = "--threshold", description = "SAX normalization threshold, > 0",
+      validateValueWith = NormalizationThresholdValidator.class)
   public static double SAX_NORM_THRESHOLD = 0.5;
 
   // GI parameter

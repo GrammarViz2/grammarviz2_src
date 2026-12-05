@@ -17,6 +17,7 @@ import javax.swing.border.TitledBorder;
 import javax.swing.text.NumberFormatter;
 import net.miginfocom.swing.MigLayout;
 import net.seninp.gi.GIAlgorithm;
+import net.seninp.grammarviz.cli.NormalizationThresholdValidator;
 import net.seninp.grammarviz.logic.CoverageCountStrategy;
 import net.seninp.grammarviz.session.UserSession;
 
@@ -310,9 +311,33 @@ public class GrammarvizOptionsPane extends JPanel {
    * Normalization threshold getter.
    * 
    * @return The normalization threshold value.
+   * @throws IllegalArgumentException if the field does not hold a number greater than 0.
    */
   public Double getNormalizationThreshold() {
-    return Double.valueOf(normalizationThresholdField.getText());
+    return parseNormalizationThreshold(normalizationThresholdField.getText());
+  }
+
+  /**
+   * Parses the normalization threshold typed in the options dialog.
+   *
+   * @param text the field's text.
+   * @return the threshold, a number greater than 0.
+   * @throws IllegalArgumentException if the text is not a number, or the number is 0, negative
+   *     or NaN.
+   */
+  static double parseNormalizationThreshold(String text) {
+    double threshold;
+    try {
+      threshold = Double.parseDouble(text);
+    }
+    catch (NumberFormatException e) {
+      throw new IllegalArgumentException(
+          "normalization threshold must be a number > 0, got \"" + text + "\"", e);
+    }
+    if (!NormalizationThresholdValidator.isValid(threshold)) {
+      throw new IllegalArgumentException(NormalizationThresholdValidator.message(threshold));
+    }
+    return threshold;
   }
 
   /**

@@ -1,0 +1,43 @@
+name: pr-check
+
+# Runs the review knowledge base (review/checks.toml) on each pull request:
+# first the checker's own tests, then the checker on the PR's diff. It reports
+# and never fails on a hit (no --strict). Not a required check.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pr-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Python version (3.11 or later, for tomllib)
+        run: python3 -c 'import sys; print(sys.version); assert sys.version_info >= (3, 11)'
+
+      - name: Checker tests
+        run: python3 -B -m unittest discover -s review/tests -v
+
+      - name: Run the checker on this pull request
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          git diff "$BASE...$HEAD" > "$RUNNER_TEMP/pr.diff"
+          python3 scripts/pr_check.py --diff "$RUNNER_TEMP/pr.diff" --repo-name GrammarViz --tree . \
+            | tee "$RUNNER_TEMP/pr-check.txt"
+          {
+            echo '## pr_check'
+            echo '```'
+            cat "$RUNNER_TEMP/pr-check.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,1634 @@
+# Review knowledge base for the GrammarViz2 and jMotif repositories.
+#
+# Each [[check]] starts from a mistake that was made in these repositories, ours
+# included, and states the check that catches it next time. scripts/pr_check.py
+# reads this file; review/README.md explains the fields and how to add an entry.
+# Every reference is public: a PR (repo#N, with the short names in [repos]), a
+# commit SHA, or an audit finding id such as GV-22.
+
+schema = 1
+
+# Paths no check reads: this directory quotes every pattern and rule.
+exclude = ["review/**"]
+
+# Short names used in `repos` and in references, and their GitHub slugs.
+[repos]
+jmotif-sax = "jMotif/SAX"
+GI = "jMotif/GI"
+GrammarViz = "GrammarViz2/grammarviz2_src"
+sax-vsm = "jMotif/sax-vsm_classic"
+hierarchical-clustering = "GrammarViz2/hierarchical-clustering-java"
+jmotif-R = "jMotif/jmotif-R"
+saxpy = "seninp/saxpy"
+jmotif-conformance = "jMotif/jmotif-conformance"
+grammarviz2_site = "GrammarViz2/grammarviz2_site"
+sax-vsm_site = "jMotif/sax-vsm_site"
+
+# Areas, in the order review/README.md lists them. `prefix` starts every id.
+[[areas]]
+key = "dating"
+prefix = "DATING"
+title = "Dating claims (\"since\", \"first release\", commit references)"
+
+[[areas]]
+key = "xlang"
+prefix = "XLANG"
+title = "Cross-language agreement (Java, R, Python)"
+
+[[areas]]
+key = "cli"
+prefix = "CLI"
+title = "Command-line behaviour"
+
+[[areas]]
+key = "tests"
+prefix = "TEST"
+title = "Tests"
+
+[[areas]]
+key = "equivalence"
+prefix = "EQUIV"
+title = "Results on valid input"
+
+[[areas]]
+key = "packaging"
+prefix = "PKG"
+title = "Packaging and versions"
+
+[[areas]]
+key = "ci"
+prefix = "CI"
+title = "CI and scripts"
+
+[[areas]]
+key = "docs"
+prefix = "DOCS"
+title = "Docs and sites"
+
+[[areas]]
+key = "fixed"
+prefix = "FIXED"
+title = "\"Fixed\" claims"
+
+[[areas]]
+key = "hygiene"
+prefix = "HYG"
+title = "Repository hygiene"
+
+[[areas]]
+key = "review"
+prefix = "REVIEW"
+title = "Review process"
+
+# ============================================================== dating
+
+[[check]]
+id = "DATING-1"
+area = "dating"
+title = "A dated claim in a changelog names the commit that introduced the behaviour"
+repos = ["all"]
+paths = ["CHANGELOG.md", "NEWS.md"]
+mistake = "Changelog entries dated a bug from the oldest commit that `git log -L` listed, or from a commit that added only a stub."
+caught_by = "validator"
+seen = [
+  "GrammarViz#86: log-line bug dated 2014; it came with 1df371f (2015); corrected in GrammarViz#87",
+  "jmotif-R#58: NEWS loop and z-normalization dating; corrected in jmotif-R#59",
+  "GI#40: the first dates for --threshold were corrected before merge to 0.4.0 (RulePrunerPrinter) and 0.8.3 (TS2Grammar)",
+  "GI#45: grid parser dated to 630eb0b, which added a stub; the first working parser is 9e2d8d6",
+]
+rule = "Every 'since <version, year or commit>' claim is checked with `git log -S'<faulty expression>' -- <file>` and a look at the parent commit before it is written."
+why = "`git log -L` lists every commit that touched the line range, including ones that changed a blank line; its oldest entry is not where the bug began. Four dated claims in three repositories were wrong this way."
+how = "Run `git log -S'<expression>' --oneline -- <file>` in a full clone, then `git show <sha>^:<file>` to confirm the parent lacks the behaviour; for a release, check the tag's file too."
+kind = "auto"
+on = "added-lines"
+pattern = '(?i)\b(since|dates? (back )?(from|to)|introduced (in|by|with)|(first )?(added|appeared) in|until)\s+([^\s.]+\s+){0,4}?\(?(v?\d+\.\d+(\.\d+)?|(19|20)\d{2}|[0-9a-f]{7,40})\b'
+example = { path = "CHANGELOG.md", line = "- The log line printed the wrong flag since 2014 (abc1234)." }
+clean = "- The log line prints all eight settings."
+
+[[check]]
+id = "DATING-2"
+area = "dating"
+title = "Behaviour that comes from a dependency is dated by the dependency"
+repos = ["all"]
+paths = ["CHANGELOG.md", "NEWS.md"]
+mistake = "Changelogs said a CLI behaviour held 'since the CLIs were added' or 'in every release since 0.0.1' when it came from a later dependency version."
+caught_by = "validator"
+seen = [
+  "jmotif-sax#48: unknown options ignored 'since the tools were added'; corrected in jmotif-sax#49",
+  "GI#43: same claim; JCommander before 1.64 rejected unknown options, GI moved to 1.78 in f4d259c; corrected in GI#44",
+  "GrammarViz#88: same claim; GrammarViz moved to JCommander 1.78 in f276598; corrected in GrammarViz#89",
+  "sax-vsm#27: same claim; corrected in sax-vsm#28",
+  "GI#45: a 0-point --subsample 'ended in a SAXException since 0.4.0'; the 0.4.0 jar exits 0 with NaN rows, the exception came with jmotif-sax 1.0.8 (4b2e5f4)",
+  "sax-vsm#29: 'every release since 0.0.1' for PAA checks; 0.0.1 used jmotif-sax 1.0.1, which had none; the behaviour holds from 0.0.3",
+]
+rule = "A claim about how a released tool behaved names the release where it starts, found by running the oldest release jar the claim names with that release's own pinned dependencies."
+why = "Six changelog entries in four repositories dated parser or validation behaviour by the tool's own history while the behaviour came from JCommander or jmotif-sax versions pinned later."
+how = "Download the oldest release the claim covers (Central, CRAN or PyPI), run the exact command, and read the dependency version from that release's pom, DESCRIPTION or pyproject; date the claim from the first release that shows the behaviour."
+kind = "auto"
+on = "added-lines"
+pattern = '(?i)\bsince (the |its |their )?([\w`-]+ )?(options?|clis?|tools?|printers?|class(es)?|methods?|parsers?|flags?|commands?|programs?|checks?|fields?|converters?|samplers?)( was| were)? (added|introduced|written|created)\b|\bsince (it|they) (was|were) (added|introduced|written)\b|\b(every|each|all) (releases?|jars?|versions?) since\b|\b(ever|always) since\b|\bsince (the )?first release\b|\bin every release with\b'
+example = { path = "CHANGELOG.md", line = "Unknown options were ignored since the CLIs were added." }
+clean = "Unknown options are rejected with one Error line."
+
+[[check]]
+id = "DATING-3"
+area = "dating"
+title = "History is read from a full clone"
+repos = ["all"]
+paths = ["CHANGELOG.md", "NEWS.md"]
+mistake = "A jmotif-sax clone grafted at 4827f15 (2023) returned only the graft commit to `git log -S`; later a shallow jmotif-R clone did not hold 532d16c, so a fixer replaced that correct commit with a6bd5dd."
+caught_by = "validator"
+seen = [
+  "jmotif-sax#49: the fixer found the grafted clone while dating the #48 claims",
+  "jmotif-R#60: the validator of jmotif-R#59 was right about 532d16c; a lookup in a shallow clone 'corrected' it to a6bd5dd; corrected in open PR jmotif-R#63",
+]
+rule = "Before dating anything, confirm the clone is complete: `git rev-parse --is-shallow-repository` prints false."
+why = "A shallow or grafted clone makes `git log -S` stop at the graft and report it as the origin of every line."
+how = "Run `git rev-parse --is-shallow-repository`; if true, `git fetch --unshallow` or clone again without --depth. A SHA missing from the clone is looked up with `gh api repos/<owner>/<repo>/commits/<sha>` before anyone calls it wrong."
+kind = "manual"
+why_manual = "The state of a reviewer's clone is not in the diff."
+
+[[check]]
+id = "DATING-4"
+area = "dating"
+title = "Release claims are checked against what was published"
+repos = ["all"]
+paths = ["CHANGELOG.md", "NEWS.md", "README.md"]
+mistake = "Changelogs made claims about 'the first release', 'every release', 'never released' or what was 'never used' from git tags or memory, not from the published artifacts."
+caught_by = "validator"
+seen = [
+  "GrammarViz#90: 'before the first release'; tag 1.0 (2015-03) predates the rename; corrected in GrammarViz#91",
+  "GI#34: 'every release declared logback-classic'; 0.9.0 to 1.0.1 declared none; and 'never used' retracted (a8e99c1)",
+  "jmotif-sax#49: 0.3.0 was never on Central, and '1.1.5 tagged but not published' conflicts with the [1.1.5] section",
+  "sax-vsm#28: tags 0.0.1 to 1.0.0 are source-only; published releases start at 1.1.0",
+  "jmotif-R#63: NEWS called raw-window HOT-SAX 'never released'; CRAN 1.2.0 (2025-10-23) and 1.2.1 (2025-12-22) shipped it, and neither has a git tag",
+]
+rule = "A claim about releases ('first', 'every', 'all', 'never released', 'unreleased', 'not published') is checked against the release files on Maven Central, CRAN or PyPI, not against git tags."
+why = "Several repositories have tags that were never published, published versions with no tag, and poms that differ from the tag; five entries were wrong for this reason, and an ancestry check against tags cannot see an untagged release."
+how = "List versions at repo1.maven.org/maven2/net/seninp/<artifact>/, cran.r-project.org/src/contrib/Archive/<package>/ or the PyPI release history, download each release the claim covers, and read its pom, DESCRIPTION or source."
+kind = "auto"
+on = "added-lines"
+pattern = '(?i)\b(first|every|each|all|no|any|earlier|later) (published |public |released |tagged )?(releases?|versions?|tags?)\b|\bnever (been )?(released|published|used|on Central|on CRAN|on PyPI)\b|\bnot (yet )?published\b|^(?!\s*#)(?!.*\[unreleased\]).*\bunreleased\b(?!\s*\))'
+example = { path = "CHANGELOG.md", line = "Every release declared logback-classic." }
+clean = "The jar now declares logback-classic as optional."
+
+[[check]]
+id = "DATING-5"
+area = "dating"
+title = "Every cited commit exists and is the one described"
+repos = ["all"]
+paths = ["CHANGELOG.md", "NEWS.md", "README.md"]
+mistake = "A fixer replaced a validator's correct commit 532d16c with a6bd5dd, which touches only release files, after looking it up in a shallow clone; another fixer cited a stub commit as the parser's origin."
+caught_by = "validator"
+seen = [
+  "jmotif-R#60: 532d16c (2022-09-25, HOT-SAX to raw windows in src/hot-sax.cpp) replaced by a6bd5dd; corrected in open PR jmotif-R#63",
+  "GI#45: 630eb0b added a stub, 9e2d8d6 the first working parser",
+]
+rule = "Each commit SHA in a changelog, NEWS or README line resolves in the repository and shows the change the sentence says it made."
+why = "Short SHAs copied from notes or memory can be wrong or point at a neighbouring commit; nothing else checks them."
+how = "In a full clone, for each SHA: `git cat-file -e <sha>^{commit}` and `git show --stat <sha>`, or `gh api repos/<owner>/<repo>/commits/<sha>`; read the hunk the sentence describes."
+kind = "auto"
+on = "added-lines"
+pattern = '(?<![\w.])(?=[0-9a-f]*[a-f])(?=[0-9a-f]*[0-9])[0-9a-f]{7,40}(?!\w|\.\w)'
+example = { path = "NEWS.md", line = "HOT-SAX compares raw windows since 532d16c." }
+clean = "HOT-SAX compares z-normalized windows."
+
+# ============================================================== cross-language
+
+[[check]]
+id = "XLANG-1"
+area = "xlang"
+title = "Below-threshold test counts a NaN SD as below"
+repos = ["jmotif-sax", "GI", "GrammarViz", "sax-vsm", "jmotif-R", "saxpy"]
+paths = ["src/main/**.java", "saxpy/**.py", "src/**.cpp", "src/**.h", "inst/include/**.h", "R/**.R"]
+mistake = "Z-normalization tested `sd < t`, so a window with a NaN SD skipped the zeros rule; the first jmotif-sax fix had no test that told `!(sd >= t)` from `sd < t`."
+caught_by = "validator"
+seen = [
+  "jmotif-sax#45: reverting `!(sd >= t)` to `sd < t` left all 103 tests green until a NaN-SD test was added",
+  "jmotif-R#53: in round 2 an `sd < t` mutant in rra.cpp passed the suite until an RRA test with flat and NaN windows was added",
+]
+rule = "Code that decides 'below the threshold' writes the test so a NaN SD counts as below (`!(sd >= t)` or an explicit isnan), and a test feeds a window holding NaN or Inf."
+why = "The ruling: below the threshold, and with a NaN SD, a window z-normalizes to zeros in all three languages. `sd < t` is false for NaN."
+how = "Read each comparison of an SD against the threshold; run the NaN and Inf window tests with the comparison flipped and confirm they fail."
+kind = "auto"
+on = "added-lines"
+pattern = '(?i)^(?!\s*(//|#|\*|/\*)).*?(\b\w*(sd|std|stdev|sigma|deviation)\w*\s*<=?\s*\w*thresh\w*|\b\w*thresh\w*\s*>=?\s*\w*(sd|std|stdev|sigma)\w*\b)'
+example = { path = "src/main/java/net/seninp/jmotif/sax/TSProcessor.java", line = "    if (sd < normalizationThreshold) {" }
+clean = "    double sd = stDev(series);"
+
+[[check]]
+id = "XLANG-2"
+area = "xlang"
+title = "SD uses the corrected two-pass formula"
+repos = ["jmotif-sax", "GI", "GrammarViz", "sax-vsm", "jmotif-R", "saxpy"]
+paths = ["src/main/**.java", "saxpy/**.py", "src/**.cpp", "src/**.h", "inst/include/**.h", "R/**.R"]
+mistake = "Two ports first computed the SD with the plain two-pass formula, without the correction term, which leaves constant windows at 1e13 offsets above the threshold."
+caught_by = "validator"
+seen = [
+  "jmotif-sax#45: the first version, b94e6da, used the plain two-pass formula; 5dddff4 corrected it",
+  "saxpy#29: plain two-pass variance; corrected in e8cc53e",
+  "GrammarViz#82: compared against jmotif-sax 2.0.3, whose znorm is still one-pass; e66ecee had to come first on the classpath",
+]
+rule = "SD is computed as var = (sum d^2 - (sum d)^2/n)/n over d = x - mean, clamped at 0, in Java's element order; no library std or var call replaces it."
+why = "The ruling fixes the arithmetic so all three languages agree bit for bit; `np.std`, R's `sd` (n - 1) and one-pass formulas give other bits and, at large offsets, other words."
+how = "Read the SD code; run a constant window at 1e13 + 0.3 and compare the SD bits with jmotif-sax e66ecee or later."
+kind = "auto"
+on = "added-lines"
+pattern = '\bnp\.(std|var|nanstd|nanvar)\(|\.(std|var)\(\s*(ddof\s*=\s*\d)?\s*\)|\bstatistics\.p?(stdev|variance)\(|(^|[^\w.$])sd\(|\bStandardDeviation\b|\bSummaryStatistics\b'
+example = { path = "saxpy/znorm.py", line = "    sd = np.std(series)" }
+clean = "    sd = _two_pass_sd(series)"
+
+[[check]]
+id = "XLANG-3"
+area = "xlang"
+title = "Distances are summed left to right in saxpy"
+repos = ["saxpy"]
+paths = ["saxpy/**.py"]
+mistake = "saxpy summed squared differences with `np.sum` (pairwise) and RRA with `np.dot` (BLAS), so near-tie discords differed from Java, and RRA differed between OpenBLAS and Accelerate."
+caught_by = "reviewer"
+seen = [
+  "saxpy#32: issue; position 141 instead of Java's 143; fixed in saxpy#34",
+  "saxpy#35: replacing the same-word distance with `np.dot` or `np.linalg.norm` still passed all 339 tests (PR35-N1)",
+  "saxpy#34: an `np.add.reduce` speed-up was proposed; with a one-window block NumPy sums pairwise (228 of 300 differ)",
+]
+rule = "Distance code in saxpy adds squared differences left to right in Java's element order; `np.sum`, `np.dot`, `@`, `np.linalg.norm` and `np.add.reduce` do not appear on a distance path."
+why = "NumPy's pairwise sum and BLAS dot products round differently from a left-to-right loop; BLAS also differs by platform."
+how = "Read every added reduction on a distance path; run the Java agreement script (brute force, HOT-SAX, RRA) and the near-tie fixtures."
+kind = "auto"
+on = "added-lines"
+pattern = '\bnp\.(sum|dot|einsum|inner|vdot|add\.reduce)\(|\bnp\.linalg\.norm\(|\bmath\.fsum\(|\S\s+@\s+\S'
+example = { path = "saxpy/distance.py", line = "    return np.sqrt(np.sum((a - b) ** 2))" }
+clean = "    return euclidean(a, b)"
+
+[[check]]
+id = "XLANG-4"
+area = "xlang"
+title = "No multiply-add in one C++ statement on a distance path"
+repos = ["jmotif-R"]
+paths = ["src/**.cpp", "src/**.h", "inst/include/**.h"]
+mistake = "`res += d * d` let clang on arm64 fuse into one fmadd, which moved 3 of 62 near-tie discord positions away from Java and x86-64."
+caught_by = "maintainer"
+seen = [
+  "jmotif-R#58: statements split and a gcc-only pragma added; arm64 now equals x86-64 on 310 of 310 rows",
+  "jmotif-R#59: RRA's NN bits were untested, so a fused rra.cpp would have passed on macOS",
+]
+rule = "Floating-point products and sums on distance or z-normalization paths are separate statements (clang fuses only within one), and the arm64 FMA CI job stays green."
+why = "Fused multiply-add rounds once; the same source then gives different bits on arm64 and x86-64."
+how = "Read each added `+=` or `-=` with a `*`; run tools/fma_check.sh; the arm64 job reports 'no FMA instruction'."
+kind = "auto"
+on = "added-lines"
+pattern = '[+-]=[^;=]*\*|\bstd::fma\b|\bfma\('
+example = { path = "src/distance.cpp", line = "    res += d * d;" }
+clean = "    double sq = d * d;"
+
+[[check]]
+id = "XLANG-5"
+area = "xlang"
+title = "No compiler flags in Makevars"
+repos = ["jmotif-R"]
+paths = ["src/Makevars*"]
+mistake = "The first jmotif-R#58 attempt put `-ffp-contract=off` in Makevars, which `R CMD check --as-cran` reports as a non-portable flag (WARNING)."
+caught_by = "author"
+seen = ["jmotif-R#58: Makevars flag dropped for split statements and a guarded pragma"]
+rule = "Makevars sets no -f, -m or -O flags; arithmetic behaviour is fixed in the source."
+why = "CRAN rejects non-portable flags in PKG_*FLAGS; users' own ~/.R/Makevars can override them anyway."
+how = "Run `R CMD check --as-cran` and read the 'compilation flags in Makevars' line."
+kind = "auto"
+on = "added-lines"
+pattern = '(^|\s)-(f[\w-]+|m[\w-]+|O[0-3sg]?|march=\S+)\b'
+example = { path = "src/Makevars", line = "PKG_CXXFLAGS = -ffp-contract=off" }
+clean = "PKG_LIBS = $(LAPACK_LIBS)"
+
+[[check]]
+id = "XLANG-6"
+area = "xlang"
+title = "A pragma in an installed header is guarded"
+repos = ["jmotif-R"]
+paths = ["inst/include/**"]
+mistake = "jmotif-R#58 put `#pragma GCC optimize` in inst/include/jmotif.h, which reaches every package that links to jmotif."
+caught_by = "validator"
+seen = ["jmotif-R#58: guarded by JMOTIF_BUILDING in jmotif-R#59"]
+rule = "A pragma in an installed header applies only to jmotif's own build (guarded by JMOTIF_BUILDING)."
+why = "Headers under inst/include are compiled into LinkingTo packages; an unguarded pragma changes their code generation."
+how = "Read the guard; build a scratch package that includes the header and check its object code for the pragma's effect."
+kind = "auto"
+on = "added-lines"
+pattern = '^\s*#\s*pragma\b'
+example = { path = "inst/include/jmotif.h", line = "#pragma GCC optimize (\"fp-contract=off\")" }
+clean = "#include <Rcpp.h>"
+
+[[check]]
+id = "XLANG-7"
+area = "xlang"
+title = "No implementation-defined random streams where results are compared"
+repos = ["jmotif-R"]
+paths = ["src/**.cpp", "src/**.h", "inst/include/**.h"]
+mistake = "HOT-SAX in jmotif-R visits windows through `std::shuffle` and `std::default_random_engine`, both implementation-defined, so the same seed gives different call counts on Linux and macOS."
+caught_by = "maintainer"
+seen = [
+  "jmotif-R#49: the README notes HOT-SAX call counts differ between platforms because std::shuffle differs between C++ standard libraries",
+  "jmotif-R#58: arm64 call-count baselines taken before the fix are stale",
+]
+rule = "Code whose output or call counts are compared across platforms draws from `std::mt19937` output directly; no `std::shuffle`, `default_random_engine` or `*_distribution`."
+why = "The C++ standard fixes mt19937's output but not shuffle or the distributions; libstdc++ and libc++ differ."
+how = "Read each added random call; compare a seeded run's call counts on Linux and macOS."
+kind = "auto"
+on = "added-lines"
+pattern = '\bstd::(shuffle|random_shuffle|default_random_engine|uniform_int_distribution|uniform_real_distribution|normal_distribution|discrete_distribution)\b'
+example = { path = "src/hotsax.cpp", line = "  std::shuffle(order.begin(), order.end(), rng);" }
+clean = "  std::mt19937 rng(seed);"
+
+[[check]]
+id = "XLANG-8"
+area = "xlang"
+title = "No hash-order iteration decides an order or a tie"
+repos = ["jmotif-sax", "GI", "GrammarViz", "jmotif-R"]
+paths = ["src/main/**.java", "src/**.cpp", "src/**.h"]
+mistake = "RePair ties and GI's pruning drop order followed `std::unordered_map` and `HashSet` iteration order, so results depended on hashing."
+caught_by = "validator"
+seen = [
+  "GI-24: RePair ties in jmotif-R followed std::unordered_map order (seed-152 span [268,300) against [262,300)); fixed in jmotif-R#54 and GI#35",
+  "R-25: RePair tie order follows std::unordered_map iteration, which differs between C++ standard libraries",
+  "GI#36: the greedy step dropped rules in HashSet<Integer> order; changed to a TreeSet",
+  "GI#35: a witness test passed on the base commit by luck of hash order",
+]
+rule = "Any loop whose order changes a result (tie-breaks, drop order, output order) iterates an ordered structure or sorts first, and the order is stated in the Javadoc."
+why = "Hash iteration order depends on capacity, insertion history and the platform; it made RePair and pruning results differ between languages and runs."
+how = "For each added HashMap/HashSet/unordered_map, find its iterations and ask whether order matters; if so, use TreeMap/LinkedHashMap or sort. To test, swap the HashSet or HashMap for a LinkedHashSet or TreeSet and rerun; shuffling the input did not show GI#36's order dependence."
+kind = "auto"
+on = "added-lines"
+pattern = '\b(HashMap|HashSet|unordered_map|unordered_set)\b'
+example = { path = "src/main/java/net/seninp/gi/rulepruner/RulePrunerFactory.java", line = "    Set<Integer> usedRules = new HashSet<Integer>();" }
+clean = "    Set<Integer> usedRules = new TreeSet<Integer>();"
+
+[[check]]
+id = "XLANG-9"
+area = "xlang"
+title = "A cross-language difference is diagnosed from recomputed bits"
+repos = ["all"]
+paths = ["**"]
+mistake = "A fixer reported a saxpy and Java discord difference as a tie-break rule; recomputing the sums in hex showed it was summation order."
+caught_by = "reviewer"
+seen = [
+  "saxpy#32: Java breaks exact ties on the lower index too; the cause was np.sum's pairwise order",
+  "jmotif-R#58: R's as.numeric on arm64 macOS misread some 17-digit decimals by 1 ulp; hex floats compared right",
+]
+rule = "Before naming the cause of a difference between implementations, recompute the values involved and compare them as hex floats."
+why = "Decimal printouts and plausible stories hide one-ulp differences; a wrong cause sends the fix to the wrong code."
+how = "Print the competing distances with `Double.toHexString`, `float.hex` or `sprintf('%a')` in each implementation and compare."
+kind = "manual"
+why_manual = "It needs a run in two languages; no diff pattern shows a misdiagnosis."
+
+[[check]]
+id = "XLANG-10"
+area = "xlang"
+title = "Threshold checks reject 0, -0.0 and NaN"
+repos = ["jmotif-sax", "GI", "GrammarViz", "sax-vsm", "jmotif-R", "saxpy"]
+paths = ["*.java", "*.py", "*.cpp", "*.h", "*.R"]
+mistake = "Threshold checks accepted 0 by design, a mutant accepting -0 survived, and saxpy 2.1.0 compared `var >= threshold**2`, so -1 behaved like 1."
+caught_by = "validator"
+seen = [
+  "sax-vsm#25: its new check let 0 through; tightened in sax-vsm#26",
+  "jmotif-R#57: the accept-(-0) mutant passed the suite until a -0 case was added",
+  "jmotif-conformance#17: saxpy 2.1.0 squared the threshold, so -1 acted as 1",
+]
+rule = "A z-normalization threshold is accepted only when `t > 0` is true (so NaN, 0 and -0.0 fail), and tests cover 0, -0.0, a negative value, NaN and -Inf."
+why = "The ruling rejects a threshold <= 0 or NaN in every library; `t < 0`, `t <= 0` and squared comparisons each let one of these through."
+how = "Read the comparison; run the test file with `!(t > 0)` replaced by `t < 0` and by `t <= 0` and confirm both fail."
+kind = "auto"
+on = "added-lines"
+pattern = '(?i)\b\w*thresh\w*\s*(<|<=|>=|==)\s*-?0(\.0*)?\b|\b\w*thresh\w*\s*\*\*\s*2'
+example = { path = "saxpy/znorm.py", line = "    if znorm_threshold < 0:" }
+clean = "    if not znorm_threshold > 0:"
+
+[[check]]
+id = "XLANG-11"
+area = "xlang"
+title = "Conformance cases pin exact values"
+repos = ["jmotif-conformance"]
+paths = ["cases/**.json", "harness/**.py", "scripts/**.py"]
+mistake = "A conformance case's tolerance let jmotif-R's RRA span [268,300) pass where GrammarViz gave [262,300), and overlap checks passed GrammarViz on old pins."
+caught_by = "validator"
+seen = [
+  "jmotif-conformance#13: seed-152 tail case not pinned exactly",
+  "jmotif-conformance#19: the recheck found GrammarViz master on its own pins passes the overlap checks with spans 1 and 6 points off",
+]
+rule = "A case pins exact positions, spans and distance bits; a tolerance or overlap rule is allowed only with a comment that names why exact values cannot hold."
+why = "Distances now agree bit for bit across the three languages; a loose case cannot tell a missed pin bump from a fix."
+how = "Read each added tolerance, overlap or approx field; tighten it and run the harness at the pins and at the masters."
+kind = "auto"
+on = "added-lines"
+pattern = '(?i)"(tolerance|rel_tol|abs_tol|rtol|atol|overlap\w*|approx\w*)"\s*:|\b(rel_tol|abs_tol|rtol|atol)\s*='
+example = { path = "cases/rra_rw300_seed152_exact_tail.json", line = "  \"tolerance\": 6," }
+clean = "  \"expected\": [262, 300],"
+
+[[check]]
+id = "XLANG-12"
+area = "xlang"
+title = "A fix to shared arithmetic reaches and tests every copy"
+repos = ["jmotif-sax", "GI", "GrammarViz", "sax-vsm", "jmotif-R", "saxpy"]
+paths = ["src/main/**.java", "saxpy/**.py", "src/**.cpp", "src/**.h", "inst/include/**.h", "R/**.R"]
+mistake = "The SD and threshold arithmetic had copies outside the function a fix targeted: the HOT-SAX distance beside znorm in jmotif-sax, RRAImplementation.stDev in GrammarViz, and the SD and z-normalization in jmotif-R's rra.cpp; the copies' tests were missing at first."
+caught_by = "validator"
+seen = [
+  "jmotif-sax#45: znorm and the HOT-SAX distance each carry the NaN-SD rule; reverting both lines passed all 103 tests",
+  "GrammarViz#82: GrammarViz's own RRAImplementation.stDev needed the same change, which a jmotif-sax release does not reach",
+  "jmotif-R#53: in round 2, mutants of the SD and z-normalization copies in rra.cpp passed the suite",
+]
+rule = "A fix to SD, z-normalization, distance or threshold code finds every other copy of the same arithmetic in the repository and its consumers, changes each one, and gives each copy a test that fails on a mutant of that copy."
+why = "Copies drift apart; a fix and a test at one site leave the others wrong or unguarded."
+how = "Grep the repository and its consumers for the formula (stDev, znorm, the threshold comparison); mutate each copy in turn and run the suite."
+kind = "manual"
+why_manual = "The other copies sit in code the diff does not touch."
+
+# ============================================================== CLI
+
+[[check]]
+id = "CLI-1"
+area = "cli"
+title = "Unknown options are rejected"
+repos = ["jmotif-sax", "GI", "GrammarViz", "sax-vsm"]
+paths = ["src/main/**.java"]
+mistake = "Every JCommander CLI had a catch-all main parameter that swallowed unknown options, so `--seed 7` on an old sax-vsm ran with random folds and exit 0."
+caught_by = "validator"
+seen = [
+  "sax-vsm#25: SVM-5, `--seed` swallowed by the unnamed @Parameter list",
+  "jmotif-sax#48, GI#43, GrammarViz#88, sax-vsm#27: unknown options rejected in all CLIs",
+]
+rule = "A CLI's unnamed `@Parameter` list, if any, has a validator that rejects every entry, and the CLI never calls `acceptUnknownOptions(true)`; stray words and unknown options end in one Error line and the tool's parse-error exit code."
+why = "The ruling: every CLI rejects unknown options. A catch-all list silently accepts typos and options from other tools."
+how = "Run the tool with `--bogus 1`, `-x`, `--opt=value` and a stray word; each prints one Error line and exits non-zero."
+kind = "auto"
+on = "added-lines"
+pattern = '@Parameter\b(?!\s*\((?:[^)]*\b(names|validateWith)\s*=|\s*$))|acceptUnknownOptions\(\s*true'
+example = { path = "src/main/java/net/seninp/grammarviz/cli/TS2GrammarParameters.java", line = "  @Parameter" }
+clean = "  @Parameter(validateWith = UnknownArgumentValidator.class)"
+
+[[check]]
+id = "CLI-2"
+area = "cli"
+title = "CLI errors are one line, not a stack trace"
+repos = ["jmotif-sax", "GI", "GrammarViz", "sax-vsm"]
+paths = ["src/main/**.java"]
+mistake = "CLIs printed stack traces for bad values: jmotif-sax for --threshold 0, GrammarViz for --subsample and -b, GI's RulePrunerPrinter for -b."
+caught_by = "validator"
+seen = [
+  "jmotif-sax#46: --threshold 0 stack trace; fixed in the PR's second round",
+  "GrammarViz#88: --subsample and -b errors print the message only",
+  "GI#43: RulePrunerPrinter checks -b and --subsample while parsing",
+  "GV-9: errors surface as stack traces or as silent success",
+]
+rule = "A bad argument prints one 'Error: ...' line (plus usage where the tool does so) on stderr and exits with the tool's existing parse-error code; no stack trace."
+why = "Stack traces hide the message and differ between tools; users and tests need one stable line."
+how = "Run each changed option with a bad value; check stderr has one Error line and the exit code matches the tool's other parse errors."
+kind = "auto"
+on = "added-lines"
+pattern = '\.printStackTrace\(|catch\s*\(\s*(final\s+)?(Exception|Throwable|RuntimeException)\s+\w+\s*\)'
+example = { path = "src/main/java/net/seninp/jmotif/SAXCLIConverter.java", line = "      e.printStackTrace();" }
+clean = "      System.err.println(\"Error: \" + e.getMessage());"
+
+[[check]]
+id = "CLI-3"
+area = "cli"
+title = "A failed run never exits 0"
+repos = ["jmotif-sax", "GI", "GrammarViz", "sax-vsm"]
+paths = ["src/main/**.java"]
+mistake = "Several CLIs exited 0 after failing or after writing nothing: `-o` to a missing directory, an empty grid, `-p 0` in a bitmap printer."
+caught_by = "validator"
+seen = [
+  "GV-9: GrammarVizAnomaly `-o /nonexistent/out` exits 0",
+  "GI#43: an empty grid makes GrammarViz RRASAMPLED exit 0 silently",
+  "jmotif-sax#48: TSBitmapPrinter `-s` larger than `-p` writes all-zero counts and exits 0",
+]
+rule = "Every path that fails to produce the requested output exits non-zero with an Error line; partial output is not left behind as if complete."
+why = "Scripts and the conformance harness treat exit 0 as success; silent failures passed as results."
+how = "Run the tool with an unwritable output path, an empty grid and each boundary value; check exit codes and output files."
+kind = "manual"
+why_manual = "Exit status is runtime behaviour; a diff pattern cannot see which paths return 0."
+
+[[check]]
+id = "CLI-4"
+area = "cli"
+title = "Arguments are validated before the data is read"
+repos = ["jmotif-sax", "GI", "GrammarViz", "sax-vsm"]
+paths = ["src/main/**.java", "src/test/**.java"]
+mistake = "Deleting the early --threshold or -p check in the jmotif-sax CLIs passed every test, because the library threw the same exception later, after reading the data."
+caught_by = "validator"
+seen = [
+  "jmotif-sax#46: three early-check deletions survived until a test with a missing data path was added",
+  "jmotif-sax#48: the `-p` check had the same gap (mutant M16), closed in jmotif-sax#49",
+]
+rule = "Option checks run while parsing, before any file is opened, and a test pins the order by passing a bad value together with a data path that does not exist."
+why = "A check that only fires after loading wastes the user's time on large files and is invisible to tests that use valid data."
+how = "Delete the early check and run the tests; one that combines a bad value with a missing file must fail."
+kind = "manual"
+why_manual = "Order of checks is shown only by running a mutant."
+
+[[check]]
+id = "CLI-5"
+area = "cli"
+title = "--help works without the required options, and siblings agree on how options are required"
+repos = ["jmotif-sax", "GI", "GrammarViz", "sax-vsm"]
+paths = ["src/main/**.java"]
+mistake = "SAXCLIConverter `--help` ended in a NullPointerException without -d and -o; later one repository used JCommander `required = true` and another checked by hand, so the stack's --help output differs."
+caught_by = "validator"
+seen = [
+  "SAX-21: converter NPE without --data or --out; jmotif-sax#48 and jmotif-sax#51",
+  "sax-vsm#29: hand-written required check, while jmotif-sax#51 and sax-vsm's own SAXVSMClusteringCLI use required = true",
+]
+rule = "`<tool> --help` alone prints usage and exits 0; a required option is declared the way the sibling tools in the same repository and in the other Java repositories already do it."
+why = "A required option checked after parsing breaks --help; two conventions in one stack give users two kinds of usage text."
+how = "Run `--help` with no other argument; grep the sibling CLIs for `required = true` before choosing."
+kind = "auto"
+on = "added-lines"
+pattern = '\brequired\s*=\s*(true|false)\b'
+example = { path = "src/main/java/net/seninp/jmotif/SAXCLIParameters.java", line = "  @Parameter(names = { \"--data\", \"-d\" }, required = true)" }
+clean = "  @Parameter(names = { \"--data\", \"-d\" })"
+
+[[check]]
+id = "CLI-6"
+area = "cli"
+title = "Grid maxima stay exclusive until 3.1"
+repos = ["GrammarViz", "GI"]
+paths = ["src/main/**/*Boundar*.java", "src/main/**/*Parameters.java", "src/main/**/GrammarVizAnomaly.java", "src/main/**/RulePrunerPrinter.java"]
+mistake = "GrammarViz's CLI treated grid maxima as exclusive while the GUI treated them as inclusive."
+caught_by = "audit"
+seen = ["GV-3: ruled for 3.1; GI#45 and GrammarViz#92 share the grid wording"]
+rule = "Until 3.1, a PR does not change whether CLI grid maxima are inclusive; GI and GrammarViz parse grids with the same rules and messages."
+why = "Changing the bound changes which parameters a run samples; the maintainer ruled it a 3.1 change."
+how = "Run `-b` with a maximum equal to a step boundary on base and head; the sampled points must not change."
+kind = "manual"
+
+[[check]]
+id = "CLI-7"
+area = "cli"
+title = "Tests that start a child JVM destroy it and isolate its environment"
+repos = ["jmotif-sax", "GI", "GrammarViz", "sax-vsm"]
+paths = ["src/test/**.java"]
+mistake = "CLI exit-code tests left the child JVM running when the JUnit timeout fired before `waitFor`, and asserted on stderr that JAVA_TOOL_OPTIONS could change."
+caught_by = "validator"
+seen = [
+  "GrammarViz#88: no destroy when `waitFor` times out",
+  "GrammarViz#89: `@Test(timeout)` interrupts before the destroy (mutant H2)",
+  "GI#45: both old run() methods left the child alive after a timeout",
+  "GrammarViz#84: child JVM now clears JAVA_TOOL_OPTIONS and JDK_JAVA_OPTIONS (c1a4e72)",
+]
+rule = "A test that starts a process destroys it in `finally` (also on InterruptedException), and clears JAVA_TOOL_OPTIONS and JDK_JAVA_OPTIONS when it asserts on stderr."
+why = "A surviving child keeps writing files and holds ports; 'Picked up JAVA_TOOL_OPTIONS' on stderr breaks exact-output asserts."
+how = "Read the try/finally around `waitFor`; run the test with a child that sleeps past the timeout and check `ps` afterwards."
+kind = "auto"
+on = "added-lines"
+pattern = '\bnew ProcessBuilder\b|\.waitFor\(|\bRuntime\.getRuntime\(\)\.exec\('
+example = { path = "src/test/java/net/seninp/grammarviz/cli/TestCliOptionsExit.java", line = "    boolean done = p.waitFor(60, TimeUnit.SECONDS);" }
+clean = "    assertEquals(1, result.exitCode);"
+
+[[check]]
+id = "CLI-8"
+area = "cli"
+title = "A new input check lists every value it now refuses"
+repos = ["jmotif-sax", "GI", "GrammarViz", "sax-vsm", "hierarchical-clustering", "jmotif-R", "saxpy"]
+paths = ["CHANGELOG.md", "NEWS.md"]
+mistake = "GrammarViz#92's changelog said only grids with a window minimum below 2 used to run and now fail, while other grids that used to exit 0 now fail too, and its first GUI ranges refused a window of 1 that the CLIs accept."
+caught_by = "validator"
+seen = [
+  "GrammarViz#92: grids whose PAA sizes all exceed the window sizes and whose largest window exceeds the series also went from exit 0 to an error; the changelog said such grids were still accepted",
+  "GrammarViz#92: GV-17 field ranges first refused window 1, with which Process data runs; narrowed in round 2",
+]
+rule = "A PR that adds an input check runs the last release on the values the check refuses, and the changelog lists each one that used to run, with the old and the new result (exit code, output)."
+why = "A refused value that used to work is a breaking change; a changelog that understates it hides the break from users."
+how = "Run the released jar and the PR head on each boundary and bad value; compare exit codes and outputs; every value whose result changed is in the changelog."
+kind = "auto"
+on = "added-lines"
+pattern = '(?i)\bnow (rejects?|refuses?|fails?|exits? (with )?(code )?[1-9])\b|\b(is|are) now (rejected|refused)\b|\bstill (accepted|exits 0)\b'
+example = { path = "CHANGELOG.md", line = "- Such grids now fail with one Error line." }
+clean = "- Grids are parsed with GI's rules."
+
+[[check]]
+id = "CLI-9"
+area = "cli"
+title = "Parsing and formatting do not depend on the locale"
+repos = ["jmotif-sax", "GI", "GrammarViz", "sax-vsm", "hierarchical-clustering"]
+paths = ["src/main/**.java"]
+mistake = "GrammarViz's threshold field used a US NumberFormatter, which read `0,05` as 5, wrote 1000 as `1,000` and then rejected it, and rounded 0.0005 to 0."
+caught_by = "validator"
+seen = ["GrammarViz#84: replaced by a plain JTextField read with Double.parseDouble and filled with Double.toString"]
+rule = "Numbers a user types or a file holds are parsed with Double.parseDouble or an explicit Locale.ROOT format; toUpperCase and toLowerCase take Locale.ROOT; input fields use no NumberFormat or NumberFormatter."
+why = "Locale formats add grouping, round, and swap the meaning of '.' and ','; the default locale differs between users, so the same input gives different values."
+how = "Run the parse under `-Duser.language=de` and `-Duser.language=tr`; read each added call for a Locale argument."
+kind = "auto"
+on = "added-lines"
+pattern = '\.to(Upper|Lower)Case\(\s*\)|\bNumberFormat\.get\w*Instance\(|\bnew (NumberFormatter|DecimalFormat)\('
+example = { path = "src/main/java/net/seninp/grammarviz/view/GrammarvizOptionsPane.java", line = "      new NumberFormatter(NumberFormat.getNumberInstance(Locale.US)));" }
+clean = "    double t = Double.parseDouble(text.trim());"
+
+# ============================================================== tests
+
+[[check]]
+id = "TEST-1"
+area = "tests"
+title = "New tests fail on the base commit"
+repos = ["all"]
+paths = ["src/test/**", "tests/**", "test/**"]
+mistake = "A witness test for a RePair fix passed on the base commit by luck of hash order, so it pinned nothing there."
+caught_by = "validator"
+seen = ["GI#35: the m09 witness test failed only on the mutant and passed on 24f946d"]
+rule = "Each test a fix adds is run on the base commit and fails there, for the reason the fix addresses."
+why = "A test that passes before the fix does not show the fix works; the base run is the control."
+how = "Copy the new tests onto the base tree and run them; record which fail and why."
+kind = "manual"
+
+[[check]]
+id = "TEST-2"
+area = "tests"
+title = "A check repeated at several levels gets a mutant per site"
+repos = ["all"]
+paths = ["src/main/**", "R/**", "src/**.cpp", "saxpy/**.py"]
+mistake = "Threshold checks at each public entry point were untested, because tests reached the same check inside znorm first; 12 of 14 single-site deletions passed."
+caught_by = "validator"
+seen = [
+  "jmotif-sax#46: 12 of 14 entry-point deletions passed until round 2",
+  "saxpy#33: rra-no-windows and optimize_parameters mutants survived",
+  "jmotif-R#57: one-check-per-export mutants written for this reason",
+]
+rule = "When a check exists at an entry point and again deeper, a test reaches each entry point with input that never gets to the deeper check (window longer than the series, every position skipped)."
+why = "Tests that reach the inner check pass with the outer one deleted, so the outer one can rot."
+how = "Delete each site's check in turn and run the suite; every deletion must fail a test."
+kind = "manual"
+why_manual = "It needs mutants; a diff pattern cannot tell which checks are redundant."
+
+[[check]]
+id = "TEST-3"
+area = "tests"
+title = "A claimed mutant kill is run, not read"
+repos = ["all"]
+paths = ["src/test/**", "tests/**", "test/**"]
+mistake = "Reviewed edits were said to kill mutants M7 to M9; running the mutants showed they did not. A fixture seed happened to give left-to-right bits under np.sum, and a prototype killed np.dot on one CPU only."
+caught_by = "author"
+seen = [
+  "GI#36: M7 to M9 claimed killed; two tests added after running them",
+  "saxpy#35: the 2-D fixture (seed 4242) gives left-to-right bits under np.sum; seed 0 kills it (PR35-N2)",
+  "saxpy#35: the np.dot kill was seen on Zen 3 only (PR35-N1)",
+]
+rule = "A statement that a test kills a mutant rests on running the suite against that mutant, on more than one platform when the mutant is about floating point."
+why = "Reading a test gives a plausible kill; fixtures and CPUs can make the mutant agree by chance."
+how = "Apply the mutant, run the named test, and record the failure; for arithmetic mutants, repeat on a second CPU or BLAS."
+kind = "manual"
+why_manual = "Only running the mutant shows whether a test kills it."
+
+[[check]]
+id = "TEST-4"
+area = "tests"
+title = "A test that pins wrong behaviour cites an issue"
+repos = ["all"]
+paths = ["src/test/**", "tests/**", "test/**"]
+mistake = "A GI test pinned the crash on a min = max grid as current behaviour without a public issue."
+caught_by = "validator"
+seen = ["GI#44: min = max grid test pins the IndexOutOfBounds (F4); no issue cited"]
+rule = "A test that asserts known-wrong behaviour says so and cites the public issue that will change it."
+why = "Without the issue, the next fix looks like a regression and the test gets 'fixed' back."
+how = "Read each test that mentions current or known behaviour; it names an issue number."
+kind = "auto"
+on = "added-lines"
+pattern = '^(?!.*#\d).*(?i:known (bug|issue|defect|crash)|current(ly)? (behaviou?r|output)|pins? (the )?(current|existing|known)|documents? (the )?bug|wrong but|\bFIXME\b)'
+example = { path = "src/test/java/net/seninp/gi/TestCliOptionsExit.java", line = "  // pins the current behaviour: min = max crashes the printer" }
+clean = "  // min = max crashes the printer; see GI#46"
+
+[[check]]
+id = "TEST-5"
+area = "tests"
+title = "Cross-language values are compared exactly"
+repos = ["saxpy", "jmotif-R", "jmotif-conformance"]
+paths = ["tests/**", "test/**"]
+mistake = "Multi-dimensional discord distances were compared with `approx(rel=1e-12)`, which accepts the pairwise-sum bits the fix removed."
+caught_by = "validator"
+seen = [
+  "saxpy#34: N2, approx comparisons in two discord tests; exact in saxpy#35",
+  "jmotif-conformance#13: a tolerance hid a 6-point span difference",
+]
+rule = "Values that the three languages must agree on (distances, positions, words) are asserted exactly or as hex floats; a tolerance carries a comment saying why."
+why = "Since the summation and SD rulings, the ports agree bit for bit; a tolerance lets a regression through."
+how = "Replace the tolerance with an exact comparison and run; if it fails, find out why before keeping the tolerance."
+kind = "auto"
+on = "added-lines"
+pattern = '\bpytest\.approx\(|\bapprox\(|\b(rel|abs)(_tol)?\s*=\s*1e-|\btolerance\s*=|\bnp\.(allclose|isclose)\(|\bassert_allclose\('
+example = { path = "tests/test_discord_bruteforce.py", line = "    assert d == approx(expected, rel=1e-12)" }
+clean = "    assert d.hex() == expected_hex"
+
+[[check]]
+id = "TEST-6"
+area = "tests"
+title = "Expected values do not come from the code under test"
+repos = ["all"]
+paths = ["src/test/**", "tests/**", "test/**"]
+mistake = "A jmotif-R test pinned `min_dist('a','j',10)` to `sqrt(sax_distance_matrix(10)[1,10])`, a value computed by the code the test checks."
+caught_by = "validator"
+seen = ["jmotif-R#52: pinned to the literal 2.5631031 in c6113b8"]
+rule = "Expected values are literals from an independent source (another implementation, a hand calculation, a published table), not from functions of the package under test."
+why = "A circular expectation passes when both sides share a bug."
+how = "Read each new expectation and trace where its value comes from."
+kind = "manual"
+
+[[check]]
+id = "TEST-7"
+area = "tests"
+title = "GUI tests type through the widget"
+repos = ["GrammarViz"]
+paths = ["src/main/**/view/**", "src/test/**"]
+mistake = "Options-dialog tests set field text directly and skipped the formatter's focus-loss rewrite, where the real bug was (0.0005 became 'got 0.0', 1e-3 became 1.0)."
+caught_by = "validator"
+seen = ["GrammarViz#84: field changed to a plain JTextField; tests drive input through the widget"]
+rule = "A GUI field test enters text the way a user does, through the component and its formatter, and asserts on the value the model receives."
+why = "Formatters rewrite text on focus loss; a test that bypasses them checks a different path."
+how = "Read the test's input path; type a value that the formatter would round and check the saved setting."
+kind = "manual"
+
+[[check]]
+id = "TEST-8"
+area = "tests"
+title = "Test counts in prose match the suite"
+repos = ["all"]
+paths = ["README.md", "CHANGELOG.md", "NEWS.md"]
+mistake = "README test counts went stale as PRs added tests."
+caught_by = "validator"
+seen = [
+  "GrammarViz#80: README '66 tests' corrected to 69",
+  "GrammarViz#82: README count 93 had to become 97 (59de8fd)",
+  "GrammarViz#83: README count 104",
+]
+rule = "A test count in prose equals the suite total at the PR head, or the prose drops the number."
+why = "Every test PR changes the count; nothing else keeps the line true."
+how = "Run the suite and compare the 'Tests run' total with the number in the line."
+kind = "auto"
+on = "added-lines"
+pattern = '(?i)\b\d[\d,]*\s+(unit\s+|new\s+)?tests\b|\btests? run:\s*\d+'
+example = { path = "README.md", line = "The suite has 104 tests." }
+clean = "Run the suite with `mvn test`."
+
+[[check]]
+id = "TEST-9"
+area = "tests"
+title = "A test's name and docstring say what it checks"
+repos = ["all"]
+paths = ["src/test/**", "tests/**", "test/**"]
+mistake = "A saxpy docstring said 'each column of a 2-D window' for a test that checks column 0, and a jmotif-R test named 'the default threshold is checked too' passed the threshold explicitly."
+caught_by = "validator"
+seen = [
+  "saxpy#31: docstring fixed in saxpy#36",
+  "jmotif-R#57: test renamed before merge",
+  "SVM-24: the +Inf test runs the recompute line but asserts only an error in [0,1]",
+]
+rule = "A test's name, docstring and assertions agree: the name states the behaviour, and the assertions would fail if that behaviour broke."
+why = "Readers trust the name; a mismatch hides a gap in coverage."
+how = "Read each new test's name against its assertions."
+kind = "manual"
+why_manual = "Agreement between a name and its assertions needs reading."
+
+[[check]]
+id = "TEST-10"
+area = "tests"
+title = "Loops bounded by a user value have a timed test"
+repos = ["hierarchical-clustering", "GrammarViz"]
+paths = ["src/main/**.java"]
+mistake = "A dendrogram fix let the tick loop run once per sub-pixel interval, so one paint at interval 1e-6 took 9 s instead of 48 ms."
+caught_by = "validator"
+seen = ["hierarchical-clustering#11: loop bounded and a timed test added (41 ms)"]
+rule = "A loop whose count depends on a user-set value is bounded, and a test with an extreme value runs under `assertTimeoutPreemptively`."
+why = "Extreme settings turn linear loops into hangs that no correctness test notices."
+how = "Run the paint or computation with the smallest and largest allowed values and time it."
+kind = "manual"
+
+# ============================================================== results on valid input
+
+[[check]]
+id = "EQUIV-1"
+area = "equivalence"
+title = "Claims that results do not change are measured"
+repos = ["all"]
+paths = ["CHANGELOG.md", "NEWS.md", "README.md"]
+mistake = "Changelog text said results did not change, or were bit-identical, where words, call counts or platform results did change."
+caught_by = "validator"
+seen = [
+  "jmotif-sax#45: SAX words and HOT-SAX call counts changed on TEK14 and 300_signal1 (exact ties at the 0 breakpoint)",
+  "jmotif-R#58: 'bit-identical to 1.3.3' holds on x86-64 only",
+]
+rule = "A statement that results are unchanged, identical or bit-identical names the inputs, the platforms and the count compared, from a run of base and head."
+why = "Arithmetic fixes move ties and last bits in places the author did not look."
+how = "Run base and head on the repository's sample data and the conformance cases; diff outputs and state the counts."
+kind = "auto"
+on = "added-lines"
+pattern = '(?i)\b(no|without) (results?|outputs?) (change|changes)\b|\b(results?|outputs?|words|positions) (are |stay |remain |is )?(unchanged|identical|the same)\b|\bdoes not change (any )?(results?|outputs?)\b|\bbyte[- ]identical\b|\bbit[- ](identical|equal|for[- ]bit)\b'
+example = { path = "CHANGELOG.md", line = "Results are unchanged on the sample data." }
+clean = "On ecg0606, 17 of 180 PAA values change."
+
+[[check]]
+id = "EQUIV-2"
+area = "equivalence"
+title = "An equivalence harness calls the code as its callers do"
+repos = ["all"]
+paths = ["**"]
+mistake = "A harness fed hierarchical-clustering an upper-triangle matrix because the task description said so; GrammarViz and GI fill the full square. A comparison used jmotif-sax 2.0.3 on the classpath where the ruling's arithmetic is only on master."
+caught_by = "validator"
+seen = [
+  "hierarchical-clustering#12: validator replayed GrammarVizChartData's real matrices (1,200 groups identical)",
+  "GrammarViz#82: e66ecee had to come first on the classpath for zeros-rule comparisons",
+]
+rule = "Before-and-after comparisons drive the library through the callers' real code path and the dependency versions under review, not a model of them."
+why = "A harness built from a description tests the description."
+how = "Read the caller (grep the consumers) and the classpath the harness builds; replay at least one real caller's inputs."
+kind = "manual"
+why_manual = "Whether a harness matches its callers needs reading both."
+
+[[check]]
+id = "EQUIV-3"
+area = "equivalence"
+title = "A change that moves goldens says which and by how much"
+repos = ["GI", "GrammarViz", "jmotif-sax", "saxpy", "jmotif-R"]
+paths = ["src/main/**", "R/**", "src/**.cpp", "saxpy/**.py", "pom.xml", "DESCRIPTION", "pyproject.toml"]
+mistake = "A GI fix changed pruned rule sets a lot (nprs43 w100 EXACT 27 to 67 rules) and GrammarViz's pruning golden (8 rules to 6) without the changelog saying so at first."
+caught_by = "validator"
+seen = [
+  "GI#35: CHANGELOG note on the nprs43 change added after review",
+  "GI#36: GrammarViz TestGrammarReductor goes from 8 rules to 6 at the GI 2.2.0 pin, coverage 1.0 to 0.99870",
+]
+rule = "A PR that changes results lists each golden and published number that moves, with before and after values, in the changelog; a pin bump in a consumer reruns the consumer's goldens."
+why = "Users compare against published numbers; an unannounced change looks like a bug."
+how = "Run the consumers' test suites against the new library build; list every changed expectation."
+kind = "manual"
+why_manual = "Which goldens move is known only from running the consumers."
+
+# ============================================================== packaging and versions
+
+[[check]]
+id = "PKG-1"
+area = "packaging"
+title = "Libraries ship no logging configuration"
+repos = ["jmotif-sax", "GI", "hierarchical-clustering"]
+paths = ["src/main/resources/**"]
+mistake = "jmotif-sax ships `simplelogger.properties` in its jar, which overrides consumers' logging; GI had its own copy."
+caught_by = "recheck"
+seen = [
+  "SAX-23: still in jmotif-sax 2.0.4-SNAPSHOT at the recheck; open PR jmotif-sax#51 removes it",
+  "GI#34: GI-19 removed GI's copy; a resource test then found jmotif-sax's copy on the classpath",
+]
+rule = "A library jar contains no simplelogger.properties, logback.xml or log4j configuration; only applications and tests do."
+why = "A logging file in a library jar decides the log level of every program that depends on it."
+how = "Build the jar and list it: `unzip -l target/*.jar | grep -Ei 'logback|simplelogger|log4j'` prints nothing."
+kind = "auto"
+on = "paths"
+pattern = '(^|/)(simplelogger\.properties|logback(-test)?\.xml|log4j2?(-test)?\.(xml|properties))$'
+example = { path = "src/main/resources/simplelogger.properties" }
+
+[[check]]
+id = "PKG-2"
+area = "packaging"
+title = "Application jars and documented commands do not print DEBUG"
+repos = ["GrammarViz", "sax-vsm", "grammarviz2_site", "sax-vsm_site"]
+paths = ["**/logback*.xml", "**/simplelogger.properties", "content/**", "README.md"]
+mistake = "The GrammarViz and sax-vsm fat jars logged DEBUG, and the sax-vsm site's sampler command printed 4,841 DEBUG lines of 4,939."
+caught_by = "recheck"
+seen = [
+  "GrammarViz#78: fat jar logs INFO",
+  "sax-vsm#17: fat jar logs INFO",
+  "SVS-28: credited to sax-vsm_site#7, still present at the recheck; open PR sax-vsm_site#8 filters the DEBUG lines",
+]
+rule = "A fat jar's default level is INFO or quieter, and a documented command run against the documented release prints no DEBUG lines (or the page shows the filter)."
+why = "DEBUG output buries the result users came for and makes transcripts unreadable."
+how = "Run the documented command with the release jar and count DEBUG lines."
+kind = "auto"
+on = "added-lines"
+pattern = '(?i)level\s*=\s*"(debug|trace|all)"|defaultLogLevel\s*=\s*(debug|trace)|<root level="(debug|trace)'
+example = { path = "src/main/resources/logback.xml", line = "  <root level=\"DEBUG\">" }
+clean = "  <root level=\"INFO\">"
+
+[[check]]
+id = "PKG-3"
+area = "packaging"
+title = "Optional dependencies stay optional through every path"
+repos = ["jmotif-sax", "GI", "GrammarViz", "sax-vsm", "hierarchical-clustering"]
+paths = ["pom.xml"]
+mistake = "GrammarViz marked logback optional, but its jmotif-gi 2.1.1 pin declared logback at runtime, so consumers still got it; GUI libraries stayed compile scope."
+caught_by = "author"
+seen = [
+  "GrammarViz#82: GV-10 needed an exclusion on jmotif-gi too",
+  "GI#34: GI-19, logback optional",
+  "sax-vsm#25: logback optional",
+  "GV-10: jfreechart, miglayout and super-csv still compile scope at the recheck",
+]
+rule = "When a dependency becomes optional or test-only, `mvn dependency:tree` of a consumer shows it gone from every path, including transitive ones."
+why = "Maven takes the nearest declaration; one transitive runtime declaration undoes `<optional>`."
+how = "Run `mvn dependency:tree -Dincludes=<groupId>` in a scratch consumer project and in the repository."
+kind = "auto"
+on = "added-lines"
+pattern = '<optional>\s*true\s*</optional>|<scope>\s*(provided|runtime|test)\s*</scope>|<exclusions?>'
+example = { path = "pom.xml", line = "      <optional>true</optional>" }
+clean = "      <version>1.5.6</version>"
+
+[[check]]
+id = "PKG-4"
+area = "packaging"
+title = "Master moves to the next SNAPSHOT after a release"
+repos = ["jmotif-sax", "GI", "GrammarViz", "sax-vsm", "hierarchical-clustering"]
+paths = ["pom.xml"]
+mistake = "After a release, master still carried the released version, so a local install of master code shadowed the released jmotif-sax 2.0.2 and a conformance run passed by contamination."
+caught_by = "CI"
+seen = [
+  "jmotif-conformance#7: bootstrap builds into a private Maven repository since bfa4690",
+  "GrammarViz#79 and sax-vsm#18: SNAPSHOT bumps right after the releases",
+]
+rule = "The PR after a release moves master's own version to the next -SNAPSHOT; master's pom never carries a version that is on Central."
+why = "Code built from master under a released version number is indistinguishable from the release in a local repository."
+how = "Compare the project's <version> with the versions on repo1.maven.org; a match on master is wrong."
+kind = "auto"
+on = "added-lines"
+pattern = '^\s{0,2}<version>(?![^<]*-SNAPSHOT)[^<]*</version>'
+example = { path = "pom.xml", line = "  <version>3.0.7</version>" }
+clean = "      <version>2.0.20</version>"
+
+[[check]]
+id = "PKG-5"
+area = "packaging"
+title = "Version numbers follow what the change does"
+repos = ["all"]
+paths = ["pom.xml", "DESCRIPTION", "pyproject.toml", "CHANGELOG.md", "NEWS.md"]
+mistake = "Planned version numbers predated rulings that turned accepted inputs into errors: hierarchical-clustering was 2.0.1-SNAPSHOT while it began rejecting input 2.0.0 accepted, and jmotif-R planned 1.3.4 after the threshold ruling made a minor change."
+caught_by = "reviewer"
+seen = [
+  "hierarchical-clustering#12: moved to 2.1.0-SNAPSHOT",
+  "jmotif-R#57: rejecting a threshold <= 0 makes the next jmotif-R 1.4.0, not 1.3.4",
+]
+rule = "A change that rejects input a release accepted, or changes results, raises at least the minor version; fix PRs bump no release version and tag nothing; releases wait for the second audit."
+why = "Users read the version to judge an upgrade; a patch number on a behaviour change misleads them."
+how = "Read the changelog's Unreleased section against the planned version."
+kind = "manual"
+why_manual = "Whether a change rejects old input or moves results is a judgement on the changelog, not a pattern."
+
+[[check]]
+id = "PKG-6"
+area = "packaging"
+title = "CI builds against released dependencies"
+repos = ["all"]
+paths = [".github/workflows/**", "scripts/**", "bootstrap*"]
+mistake = "GI's CI installed jmotif-sax from source, so for three days it tested unreleased SAX code under the released 2.0.1 label; a conformance bootstrap's `mvn install` did the same in a shared local repository."
+caught_by = "validator"
+seen = [
+  "GI#34: GI-7, CI uses the pinned jmotif-sax; f7f5e89, 2c8dcb3 and 7633630 had tested SAX master",
+  "jmotif-conformance#7: bootstrap uses its own .build/m2 since bfa4690",
+]
+rule = "CI and scripts resolve dependencies from the pinned releases; a source build of a dependency installs into a private local repository, never under a released version in a shared one."
+why = "A source build under a released version number makes CI test code nobody ships."
+how = "Read every `mvn install` and every clone of a sibling repository in workflows and scripts; check `-Dmaven.repo.local`."
+kind = "auto"
+on = "added-lines"
+pattern = '(?i)\bmvn\b[^\n#]*\binstall\b|\bgit clone\b[^\n#]*\b(SAX|GI|jmotif|sax-vsm|grammarviz|hierarchical)'
+example = { path = ".github/workflows/maven.yml", line = "      run: git clone https://github.com/jMotif/SAX && cd SAX && mvn install" }
+clean = "      run: mvn -B -V package"
+
+[[check]]
+id = "PKG-7"
+area = "packaging"
+title = "Javadoc errors are not switched off"
+repos = ["jmotif-sax", "GI", "GrammarViz", "sax-vsm", "hierarchical-clustering"]
+paths = ["pom.xml"]
+mistake = "`mvn javadoc:javadoc` failed on jmotif-sax master with doclint errors that the release profile's `doclint none` hid; GI's new `{@link}` was not checked by any CI job."
+caught_by = "validator"
+seen = [
+  "jmotif-sax#50: javadoc:javadoc passes again",
+  "GI#44: `{@link #getCoverDelta}` unchecked by -Pquality",
+]
+rule = "No profile sets doclint to none or javadoc failOnError to false without a comment naming the open issue; CI runs `javadoc:javadoc` or the quality gate covers it."
+why = "Switched-off doclint lets broken Javadoc reach the release, where Central rejects or users get broken docs."
+how = "Run `mvn -B javadoc:javadoc` on the PR head."
+kind = "auto"
+on = "added-lines"
+pattern = '(?i)<doclint>\s*none|-Xdoclint:none|<failOnError>\s*false'
+example = { path = "pom.xml", line = "            <doclint>none</doclint>" }
+clean = "            <source>21</source>"
+
+[[check]]
+id = "PKG-8"
+area = "packaging"
+title = "Package tools build from a copy, not in src/"
+repos = ["jmotif-R"]
+paths = ["tools/**", "src/**"]
+mistake = "tools/fma_check.sh built in place and left .o files in src/, which a later R CMD INSTALL reused."
+caught_by = "validator"
+seen = ["jmotif-R#59: fma_check builds from a tarball since jmotif-R#61"]
+rule = "Scripts that compile the package build from `R CMD build` output in a temporary directory; src/ holds no object files after any script runs."
+why = "Stale objects from another build (sanitizers, -O0, FMA probes) get linked into the next install."
+how = "Run the script, then `git status --ignored src/` shows no .o or .so."
+kind = "manual"
+
+# ============================================================== CI and scripts
+
+[[check]]
+id = "CI-1"
+area = "ci"
+title = "Actions are pinned by commit SHA"
+repos = ["all"]
+paths = [".github/workflows/**"]
+mistake = "Workflows used tag pins such as `@v7`; SonarCloud flagged them (S7637) and nothing tied a run to the code it executed."
+caught_by = "CI"
+seen = ["jmotif-R#55: S7637 on tag-pinned r-lib/actions; all pins moved to SHAs in jmotif-R#56"]
+rule = "Every `uses:` names a 40-character commit SHA with the tag in a comment (`@<sha> # v7`)."
+why = "A tag can move; a SHA fixes the code a workflow runs."
+how = "Resolve the tag with `git ls-remote https://github.com/<owner>/<action> refs/tags/<tag>` and compare."
+kind = "auto"
+on = "added-lines"
+pattern = '^\s*(-\s*)?uses:\s*(?!\./)[^@\s#]+@(?![0-9a-f]{40}\b)'
+example = { path = ".github/workflows/maven.yml", line = "    - uses: actions/checkout@v7" }
+clean = "    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7"
+
+[[check]]
+id = "CI-2"
+area = "ci"
+title = "macOS jobs stay informational"
+repos = ["all"]
+paths = [".github/workflows/**"]
+mistake = "Required macOS jobs that GitHub cancelled before they started held merges until a rerun or an admin merge."
+caught_by = "maintainer"
+seen = [
+  "jmotif-sax#41, GI#28, sax-vsm#13, GrammarViz#73, saxpy#23: one macOS job per repository, not required",
+]
+rule = "A workflow adds at most one macOS job per repository, and no macOS job becomes a required check; a cancelled job with 0 steps is infrastructure, a failed test step is not."
+why = "Hosted macOS runners fail to start a share of jobs; the Free plan caps them at five at a time."
+how = "Read the matrix; check the branch's required contexts with `gh api repos/<r>/branches/master/protection` or the ruleset."
+kind = "auto"
+on = "added-lines"
+pattern = '\bmacos-'
+example = { path = ".github/workflows/maven.yml", line = "        os: [ubuntu-latest, macos-latest, windows-latest]" }
+clean = "        os: [ubuntu-latest, windows-latest]"
+
+[[check]]
+id = "CI-3"
+area = "ci"
+title = "A Maven Central 429 is rerun, not fixed in code"
+repos = ["jmotif-sax", "GI", "GrammarViz", "sax-vsm", "hierarchical-clustering", "jmotif-conformance"]
+paths = ["pom.xml", ".github/workflows/**"]
+mistake = "Version-bump PRs failed CI on HTTP 429 from Maven Central while resolving plugins, because the cache key hashes pom.xml and a bump starts cold."
+caught_by = "CI"
+seen = [
+  "GrammarViz#79: static analysis failed on a 429 (jacoco plugin pom)",
+  "jmotif-sax#47: PMD + SpotBugs failed resolving spotbugs-maven-plugin",
+  "jmotif-conformance#18: push CI failed in Bootstrap on a 429",
+]
+rule = "A job that failed resolving an artifact with HTTP 429 is rerun; the PR changes no code for it."
+why = "The failure is the registry rate-limiting GitHub runners, not the change."
+how = "Read the failed step's log for '429 Too Many Requests'; `gh run rerun <id> --failed`."
+kind = "manual"
+why_manual = "The failure is in the CI log, not in the diff."
+
+[[check]]
+id = "CI-4"
+area = "ci"
+title = "Edits keep each file's line endings"
+repos = ["all"]
+paths = ["**"]
+mistake = "A text-mode edit rewrote the CRLF file TSProcessor.java with LF endings, turning a small fix into a whole-file diff."
+caught_by = "author"
+seen = ["jmotif-sax#45: caught with `git diff --stat` before the commit"]
+rule = "A changed line in a CRLF file ends in CRLF; `git diff --stat` shows only the lines the change needs."
+why = "Whole-file diffs hide the real change from reviewers and break blame."
+how = "Run `git diff --stat` and `git diff | grep -c $'\\r'`; edit CRLF files with tools that keep endings."
+kind = "auto"
+on = "line-endings"
+example = { path = "src/main/java/net/seninp/jmotif/sax/TSProcessor.java" }
+
+[[check]]
+id = "CI-5"
+area = "ci"
+title = "A workflow with a path filter is run once"
+repos = ["all"]
+paths = [".github/workflows/**"]
+mistake = "Pinning actions in jmotif-R's lint workflow went untested, because its path filter skipped the PR that changed it."
+caught_by = "reviewer"
+seen = ["jmotif-R#56: the lint workflow's three pins ran first on a later R-file PR"]
+rule = "A PR that edits a workflow with `paths:` or `paths-ignore:` shows one run of that workflow (workflow_dispatch or a touching commit)."
+why = "A filtered workflow does not run on the PR that breaks it."
+how = "Check the PR's checks list for the workflow; if absent, dispatch it on the branch."
+kind = "auto"
+on = "added-lines"
+pattern = '^\s*paths(-ignore)?\s*:'
+example = { path = ".github/workflows/lint.yml", line = "    paths:" }
+clean = "    branches: [ master ]"
+
+[[check]]
+id = "CI-6"
+area = "ci"
+title = "Shell scripts stop on the first error"
+repos = ["all"]
+paths = ["*.sh"]
+mistake = "The conformance bootstrap swallowed `help:evaluate` errors, and a validator's `;`-chained step ran after a failed edit and copied the unedited file over a patched one."
+caught_by = "validator"
+seen = [
+  "jmotif-conformance#13: bootstrap now prints Maven's output and exits",
+  "jmotif-conformance#17: validator lesson on `;` after a failing heredoc",
+]
+rule = "A new or changed shell script starts with `set -euo pipefail` (or `set -e`), and dependent steps are chained with `&&`."
+why = "Without it, a failed step leaves the script running on stale or missing input and reporting success."
+how = "Read the script's first lines; run it with one step forced to fail."
+kind = "auto"
+on = "whole-file"
+pattern = '\A(?![\s\S]*^\s*set\s+-[a-z]*e)'
+example = { path = "tools/fma_check.sh", content = "#!/bin/sh\nR CMD build .\n" }
+clean_content = "#!/usr/bin/env bash\nset -euo pipefail\nR CMD build .\n"
+
+[[check]]
+id = "CI-8"
+area = "ci"
+title = "Scripts and benchmarks in the repository run"
+repos = ["jmotif-sax", "GI", "GrammarViz", "sax-vsm", "hierarchical-clustering", "jmotif-R", "saxpy"]
+paths = ["benchmarks/**", "scripts/**", "tools/**", "RCode/**"]
+mistake = "Committed scripts did not run: a saxpy benchmark never ran on master, and GrammarViz paperworks scripts passed `-d` to a tool that takes `-i`."
+caught_by = "validator"
+seen = [
+  "saxpy#27: benchmark added after saxpy 2.1.0 had changed HOT-SAX's return; fixed in saxpy#36",
+  "GrammarViz#90: run_anomaly.sh and run_sampling.sh pass -i",
+]
+rule = "A PR that adds or changes a script shows one run of it at the PR head (in CI or in the PR body, with the command)."
+why = "Scripts rot silently because no test runs them."
+how = "Run the script as documented from a clean checkout; paste the command and its exit code."
+kind = "auto"
+on = "paths"
+pattern = '.'
+example = { path = "benchmarks/discord_bench.py" }
+
+# ============================================================== docs and sites
+
+[[check]]
+id = "DOCS-1"
+area = "docs"
+title = "Pasted numbers come from a run of the documented release"
+repos = ["all"]
+paths = ["*.md", "content/**"]
+mistake = "Docs carried printed distances that a last-digit fix made stale, a transcript attributed to the wrong command, and a timing table that did not reproduce."
+caught_by = "validator"
+seen = [
+  "jmotif-sax#45: README printed distances (lines 207-209) changed in the last digits",
+  "sax-vsm_site#7: transcript note had to name the command that printed it",
+  "GrammarViz#81: README table (6.5 s / 3.0 s) did not reproduce; the driver was committed as scripts/SpanBudget.java",
+]
+rule = "A number or output block in docs is pasted from a run of the documented release with the printed command; long floats are rounded unless the digits are the point."
+why = "Retyped or old output goes stale and cannot be checked without the command that made it."
+how = "Rerun the command shown next to the number with the release named on the page and diff."
+kind = "auto"
+on = "added-lines"
+pattern = '\b\d+\.\d{8,}\b'
+example = { path = "README.md", line = "distance 5.2790800061718395 at position 430" }
+clean = "distance 5.279 at position 430"
+
+[[check]]
+id = "DOCS-2"
+area = "docs"
+title = "Documented commands use the release jar"
+repos = ["all"]
+paths = ["*.md", "content/**", "RCode/**", "scripts/**"]
+mistake = "Tutorials and scripts used `target/` and SNAPSHOT jar paths that users of the release do not have, and the landing page named a command that builds only the thin jar."
+caught_by = "recheck"
+seen = [
+  "GVS-11: tutorials a2 and m2 used target/ and data/ paths; open PR grammarviz2_site#13",
+  "grammarviz2_site#8: `mvn package` builds only the thin jar; the release jar or `mvn -Psingle package`",
+  "GrammarViz#90: paperworks scripts still name grammarviz2-0.0.1-SNAPSHOT-jar-with-dependencies.jar",
+]
+rule = "A command in user docs runs as written with the jar from the named GitHub release and files the page tells the user how to get."
+why = "Users copy commands; build-tree paths and old jar names fail for them."
+how = "In an empty directory, download the release jar and the data the page names, then run the command."
+kind = "auto"
+on = "added-lines"
+pattern = '\btarget/[\w.-]+\.jar\b|-SNAPSHOT(-jar-with-dependencies)?\.jar\b|\bjava\s+(-\S+\s+)*-(jar|cp)\s'
+example = { path = "content/anomaly/experience-a2.md", line = "java -jar target/grammarviz2-3.0.8-SNAPSHOT-jar-with-dependencies.jar" }
+clean = "Download the jar from the v3.0.7 release."
+
+[[check]]
+id = "DOCS-3"
+area = "docs"
+title = "Text matches the screenshot it describes"
+repos = ["grammarviz2_site", "sax-vsm_site", "GrammarViz", "jmotif-R", "saxpy"]
+paths = ["static/**", "content/**", "*.png", "*.jpg", "*.gif", "*.svg"]
+mistake = "A recaptured screenshot showed 109 rules while the text beside it kept 110; a regenerated figure set left one image in the old style and title."
+caught_by = "recheck"
+seen = [
+  "grammarviz2_site#12: GVS-36, a1 said 110 against the new screenshot's 109; open PR grammarviz2_site#13",
+  "GVS-28: ecg0606_density1.png kept an old title; open PR grammarviz2_site#13 regenerates it",
+]
+rule = "When an image changes, every count, label and title the text quotes from it is reread against the new image."
+why = "Images and prose change in different commits; nothing ties them."
+how = "Open each changed image next to the paragraphs that cite it."
+kind = "auto"
+on = "paths"
+pattern = '\.(png|jpe?g|gif|svg)$'
+example = { path = "static/images/a1_rules.png" }
+
+[[check]]
+id = "DOCS-4"
+area = "docs"
+title = "Run-to-run figures are labelled as such"
+repos = ["all"]
+paths = ["*.md", "content/**"]
+mistake = "A site page gave one transcript's timing ratio (45x) and HOT-SAX call counts as if fixed; reruns gave 36x to 52x and other counts."
+caught_by = "validator"
+seen = [
+  "grammarviz2_site#13: validator's five reruns",
+  "GrammarViz#81: an earlier README timing table did not reproduce",
+]
+rule = "A timing, ratio or randomized count in docs says it comes from one run, or gives the range over several runs; only deterministic counts are stated bare."
+why = "Readers who rerun and get another number conclude the docs or the tool are wrong."
+how = "Rerun the command three to five times and compare."
+kind = "auto"
+on = "added-lines"
+pattern = '(?i)\b\d+(\.\d+)?\s?(x|×|times) (faster|slower)\b|\b\d[\d,.]*\s?(ms|milliseconds|seconds)\b'
+example = { path = "content/anomaly/experience-a2.md", line = "HOT SAX is here about 45x faster than brute force." }
+clean = "HOT SAX makes about 30 times fewer distance calls."
+
+[[check]]
+id = "DOCS-5"
+area = "docs"
+title = "A commit named as 'master' is 'or later'"
+repos = ["all"]
+paths = ["*.md", "content/**", "*.py", "*.R", "*.java"]
+mistake = "saxpy's README said results match 'jmotif-sax master (e66ecee)', stale as soon as master moved."
+caught_by = "validator"
+seen = ["saxpy#35: PR35-N3, 'e66ecee and later'"]
+rule = "Docs name a release, or a commit with 'and later'; they do not call a SHA 'master'."
+why = "Master moves; the sentence becomes false without any edit."
+how = "Read the sentence: would it still hold after the next merge?"
+kind = "auto"
+on = "added-lines"
+pattern = '(?i)\b(master|main)\s*\(\s*[0-9a-f]{7,40}\s*\)'
+example = { path = "README.md", line = "Distances match jmotif-sax master (e66ecee)." }
+clean = "Distances match jmotif-sax e66ecee and later."
+
+[[check]]
+id = "DOCS-6"
+area = "docs"
+title = "Claims about a sibling library are checked against that library"
+repos = ["all"]
+paths = ["*.md", "saxpy/**.py", "R/**.R", "src/main/**.java"]
+mistake = "Docs described another library's behaviour from an old state: saxpy's RePair docstring said GI and jmotif-R break ties in hash order, jmotif-R's NEWS misstated saxpy's window-1 rule, and a PR body described GI master by GI 2.1.1."
+caught_by = "validator"
+seen = [
+  "saxpy#37: repair.py docstring stale since the RePair-order fixes",
+  "jmotif-R#56: NEWS saxpy window-1 sentence corrected",
+  "jmotif-sax#47: PR body's RulePruner.sample sentence true of GI 2.1.1, false of GI master",
+]
+rule = "A sentence about how another repository behaves names the version it describes and was checked against that version's code."
+why = "Each repository changes independently; second-hand statements go stale without a diff in the repository that carries them."
+how = "Open the named library at the named version and find the code the sentence describes."
+kind = "auto"
+on = "added-lines"
+pattern = '(?i)\b(jmotif-sax|jmotif-gi|GI|grammarviz|saxpy|jmotif-r|sax-vsm|Java)\b[^.\n]*\b(breaks? (frequency )?ties|ties? (by|on|in|go to)|hash order|(sums?|summed|adds|substitut\w*|replac\w*)\b[^.\n]*\bleft to right|z-normali[sz]es)\b'
+example = { path = "saxpy/repair.py", line = "    GI and jmotif-R break ties in hash order." }
+clean = "    Ties go to the leftmost occurrence."
+
+[[check]]
+id = "DOCS-7"
+area = "docs"
+title = "Removed or moved pages keep their old URLs"
+repos = ["grammarviz2_site", "sax-vsm_site"]
+paths = ["content/**", "hugo.toml", "config.toml"]
+mistake = "A site rebuild dropped two pages that sibling READMEs and released packages still link."
+caught_by = "audit"
+seen = ["sax-vsm_site#7: SVS-27, Hugo aliases for the old Morea URLs"]
+rule = "A PR that removes or renames a page adds an alias for the old path, and every internal link resolves in a Hugo build."
+why = "Released packages carry links that cannot be edited."
+how = "Build with `hugo`, list `public/`, and check each old path and each changed link."
+kind = "manual"
+
+# ============================================================== "fixed" claims
+
+[[check]]
+id = "FIXED-1"
+area = "fixed"
+title = "A finding is credited as fixed only by rerunning its reproducer"
+repos = ["all"]
+paths = ["CHANGELOG.md", "NEWS.md", "README.md"]
+mistake = "The audit's fix table and its coverage script credited 14 findings in full by matching finding ids and titles to merged PRs; six of them appear in no PR at all, and PRs that had marked their fix as partial were counted as full fixes."
+caught_by = "recheck"
+seen = [
+  "SAX-12, SAX-21, SVM-13, GV-9, GV-17, CONF-29: credited as fixed, yet no PR title, body, diff or commit names them",
+  "GrammarViz#82: marked 'GV-10 (logback part only)'; GV-10 was counted fixed",
+  "hierarchical-clustering#11 and hierarchical-clustering#12: marked their fixes of HC-3, HC-11 and HC-12 as partial; counted fixed",
+  "GV-2, GV-26, GI-28, CONF-10: credited in full to PRs that fixed one part",
+]
+rule = "A fix table or coverage count credits a finding to a PR only after the finding's reproducer passes on master and, as a control, still fails on the audited commit; matching ids or titles is not evidence. In the PR, a finding id next to 'fixes' names only what the diff changes, and a partial fix says 'in part' and lists what is left."
+why = "Over-credited findings drop out of the next audit's list while the defect stays."
+how = "For each credited id, run its reproducer on master and on the audited commit and record both results; for an id cited in a PR, run it on the PR head, and anything still reproducing makes the citation 'in part'."
+kind = "auto"
+on = "added-lines"
+pattern = '\b(SAX|GI|GV|SVM|HC|R|PY|CONF|GVS|SVS)-\d+\b(?!\.\d)'
+example = { path = "CHANGELOG.md", line = "- Input checks in the CLIs (SAX-21)." }
+clean = "- Input checks in the CLIs."
+
+[[check]]
+id = "FIXED-2"
+area = "fixed"
+title = "A TODO that cites a finding does not fix it"
+repos = ["all"]
+paths = ["**"]
+mistake = "R-4 was counted fixed because a conformance TODO named it; `rule_string` is still 'R' plus the id in jmotif-R and saxpy."
+caught_by = "recheck"
+seen = ["jmotif-conformance#13: TODO naming R-4"]
+rule = "A finding id in a TODO, FIXME or xfail reason marks the finding open."
+why = "Coverage scripts that grep for ids cannot tell a fix from a note."
+how = "Search the PR for finding ids next to TODO, FIXME or xfail and keep those findings open."
+kind = "auto"
+on = "added-lines"
+pattern = '(?i)\b(TODO|FIXME|XXX|xfail)\b.*\b(SAX|GI|GV|SVM|HC|R|PY|CONF|GVS|SVS)-\d+\b(?!\.\d)'
+example = { path = "cases/repair_ecg.json", line = "  \"_comment\": \"TODO: R-4, rule strings differ\"," }
+clean = "  \"_comment\": \"rule strings as GI prints them\","
+
+# ============================================================== hygiene
+
+[[check]]
+id = "HYG-1"
+area = "hygiene"
+title = "No build output or generated files"
+repos = ["all"]
+paths = ["**"]
+mistake = "Build output was almost committed to a repository that had no .gitignore, jmotif-R's fma_check left object files in src/, and a stray density_curve.txt was committed."
+caught_by = "CI"
+seen = [
+  "GrammarViz#56: shared .gitignore and the repo-hygiene check, after build output was almost committed",
+  "jmotif-R#61: fma_check builds from a tarball",
+  "GrammarViz#76: stray density_curve.txt dropped",
+]
+rule = "A PR adds no build output, object files, caches or run output; the repo-hygiene check passes."
+why = "Build output in history bloats every clone and can carry local paths."
+how = "Read the added paths; `git ls-files -ci --exclude-standard` prints nothing."
+kind = "auto"
+on = "paths"
+pattern = '^(?!(.*/)?src/(main|test)/)(.*/)?(target|build|out|bin|__pycache__|\.Rproj\.user|\.pytest_cache|\.mypy_cache|public)/|\.(class|o|so|dll|dylib|pyc|Rcheck)$|(^|/)density_curve\.txt$'
+example = { path = "target/classes/Foo.class" }
+
+[[check]]
+id = "HYG-2"
+area = "hygiene"
+title = "No agent working files"
+repos = ["all"]
+paths = ["**"]
+mistake = "Agent working files (PR-body drafts, issue drafts) were written into clones next to the code."
+caught_by = "reviewer"
+seen = ["GrammarViz#56: .gitignore lists .claude/, AGENTS.md and audit/ in every repository"]
+rule = "A PR adds no agent notes, prompts, handoffs, PR-body or issue drafts, or audit output."
+why = "These files hold private context and do not belong in public history."
+how = "Read the added paths and new top-level files."
+kind = "auto"
+on = "paths"
+all_paths = true
+pattern = '(^|/)(\.claude|\.cursor|audit|pr-bodies|_handoffs)/|(^|/)(AGENTS|CLAUDE|CLAUDE\.local|HANDOFF[\w-]*)\.md$|\.mdc$'
+example = { path = "pr-bodies/SAX-threshold.md" }
+
+[[check]]
+id = "HYG-3"
+area = "hygiene"
+title = "No local paths, addresses or emails"
+repos = ["all"]
+paths = ["**"]
+mistake = "Hard-coded local paths sat in scripts in several repositories until they were replaced with relative paths."
+caught_by = "maintainer"
+seen = [
+  "GrammarViz#65: hard-coded local paths replaced",
+  "GI#24: hard-coded local paths replaced",
+  "jmotif-R#43: hard-coded local paths replaced",
+]
+rule = "Added lines carry no home-directory paths, private network addresses or personal email addresses."
+why = "The repositories are public; local paths and addresses expose people and machines."
+how = "Read each hit; replace with a relative path or a placeholder."
+kind = "auto"
+on = "added-lines"
+all_paths = true
+pattern = '/(home|Users)/(?!(me|user|username|someone|you|runner|example)\b)[\w.-]+|[A-Za-z]:\\Users\\|\b(192\.168|10\.\d{1,3}|172\.(1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b|(?<![\w.+-])(?!(git|noreply|no-reply)@)[\w.+-]+@(?!users\.noreply\.github\.com\b|example\.(com|org|net|invalid)\b|[\w.-]*\.(invalid|test|example)\b)[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b'
+# The example's address is written with an escape so that this file passes HYG-3 itself.
+example = { path = "RCode/run.sh", line = "rsync -a out/ 10\u002e0.0.7:runs/" }
+clean = "rsync -a out/ build-host:runs/"
+
+[[check]]
+id = "HYG-4"
+area = "hygiene"
+title = "No personal tracks or recordings"
+repos = ["all"]
+paths = ["**"]
+mistake = "GrammarViz carried real GPS tracks as sample data."
+caught_by = "maintainer"
+seen = ["GrammarViz#66: data/anomaly_pruned.gpx and .csv removed"]
+rule = "A PR adds no GPS, fitness or location files; sample data is synthetic or published."
+why = "Location and health tracks are personal data and stay in every fork once pushed."
+how = "Read the added data files and their origin."
+kind = "auto"
+on = "paths"
+pattern = '\.(gpx|tcx|fit|kml|kmz)$'
+example = { path = "data/anomaly_pruned.gpx" }
+
+# ============================================================== review process
+
+[[check]]
+id = "REVIEW-2"
+area = "review"
+title = "Merge after the validator reports"
+repos = ["all"]
+paths = ["**"]
+mistake = "PRs were merged before their validators reported, and each validator's must-fix item then needed a follow-up PR."
+caught_by = "validator"
+seen = [
+  "GrammarViz#85 (follow-up GrammarViz#86), GrammarViz#86 (GrammarViz#87)",
+  "jmotif-sax#48, GI#43, GrammarViz#88, sax-vsm#27 (follow-ups jmotif-sax#49, GI#44, GrammarViz#89, sax-vsm#28)",
+  "GI#41 (GI#44), jmotif-R#58 (jmotif-R#59), jmotif-R#59 (jmotif-R#60), saxpy#34 (saxpy#35), GrammarViz#90 (GrammarViz#91)",
+]
+rule = "A PR under validation is not merged until the validator reports; if it is, the report lists it as merged before validation and the must-fix items open a follow-up PR the same day."
+why = "Ten follow-up PRs this round (GI#44 served two) corrected text and tests that a validator would have caught before merge."
+how = "Before merging, check that the PR's validator report exists for the current head."
+kind = "manual"
+why_manual = "Merge timing is a process fact, not a diff property."
+
+[[check]]
+id = "REVIEW-3"
+area = "review"
+title = "Every commit, line and number a review cites is checked"
+repos = ["all"]
+paths = ["**"]
+mistake = "A fixer took a validator's correct commit for a wrong one because a shallow clone lacked it, and an audit cited lines 104 and 123 of a 100-line file."
+caught_by = "validator"
+seen = [
+  "jmotif-R#60: the validator's 532d16c replaced by a6bd5dd after a shallow-clone lookup; corrected in open PR jmotif-R#63",
+  "grammarviz2_site#10: audit line numbers past the end of layouts/index.html",
+]
+rule = "Before acting on a review report, resolve each SHA in a full clone or with `gh api` (`git cat-file -e` in a shallow clone proves nothing), open each cited line, and rerun each number that the change depends on."
+why = "Reviewers make the same transcription mistakes authors do."
+how = "Check every reference in the report before copying it into a changelog or PR body."
+kind = "manual"
+why_manual = "Review reports are not in the PR diff; DATING-5 covers SHAs that reach a changelog."
+
+[[check]]
+id = "REVIEW-4"
+area = "review"
+title = "Expectations come from the source or a run, not memory"
+repos = ["all"]
+paths = ["**"]
+mistake = "Expected values written from memory were wrong: an enum's printed form, a platform difference, what old pins return, which test already caught a mutant, and the matrix shape a caller passes."
+caught_by = "author"
+seen = [
+  "GrammarViz#86: first test expected 'SEQUITUR'; GIAlgorithm prints 'Sequitur'",
+  "saxpy#34: an arm64 check expected np.sum to differ by platform; it does not, only BLAS calls do",
+  "jmotif-conformance#17: the task description said the old pins return words at a threshold of 0; saxpy 2.1.0 raises there",
+  "GrammarViz#83: the finding text said a constant-1 filter was uncaught; TestAnomalyCandidateFilter caught it",
+  "hierarchical-clustering#12: the task description said an upper triangle; callers fill the full square",
+]
+rule = "An expected value, platform claim or 'nothing tests this' statement is taken from the code, a run or the published table; when a run contradicts it, the expectation is wrong until shown otherwise."
+why = "Five task descriptions and tests this round carried a remembered fact that the first run contradicted."
+how = "Before writing an expectation, find the line of code or output that gives it."
+kind = "manual"
+why_manual = "Where a value came from is not visible in the diff."
+
+[[check]]
+id = "REVIEW-5"
+area = "review"
+title = "Runs on another machine bring their results back"
+repos = ["jmotif-R", "saxpy", "jmotif-conformance"]
+paths = ["**"]
+mistake = "Instructions for an arm64 check left copying the results to the user, so they stayed on the other machine."
+caught_by = "reviewer"
+seen = ["saxpy#34: arm64 NumPy agreement results arrived late"]
+rule = "Instructions for a run elsewhere (another OS, CPU or CI) say where the outputs go and make the run copy them back itself."
+why = "Results that stay behind cannot be cited or compared."
+how = "Read the run instructions' last step."
+kind = "manual"
+
+[[check]]
+id = "REVIEW-6"
+area = "review"
+title = "A watcher's query is dry-run on a live PR"
+repos = ["all"]
+paths = ["**"]
+mistake = "A merge watcher polled with `gh pr checks --json`, which the installed gh did not support; every poll failed and it sat silent after CI finished."
+caught_by = "reviewer"
+seen = [
+  "jmotif-R#56: watcher replaced with one on `gh pr view --json statusCheckRollup`",
+  "jmotif-conformance#19: a fixer's polling loops spun silently for the same reason",
+]
+rule = "A polling loop or merge watcher runs its query once on a live PR before it starts, refuses on an empty result, and waits on the required checks, not on 'no pending'."
+why = "A query that errors every time looks the same as one that sees nothing yet."
+how = "Run the query by hand and read its output; then start the loop."
+kind = "manual"
+why_manual = "Watchers run outside the repositories."
+
+[[check]]
+id = "REVIEW-8"
+area = "review"
+title = "A probe or harness is shown able to fail before its pass is read"
+repos = ["all"]
+paths = ["src/test/**", "tests/**", "test/**"]
+mistake = "Mutant harnesses that used relative paths, or copied only top-level classes, made every mutant fail identically, and the failures were first read as kills; a GUI probe printed the same line whether the run worked or failed."
+caught_by = "reviewer"
+seen = [
+  "saxpy#33: relative paths imported an older installed saxpy; 107 identical failures",
+  "jmotif-R#57: testthat changes directory, so a relative lib.loc broke loading",
+  "jmotif-conformance#16: the harness copied drivers/java/*.class only",
+  "saxpy#35: an RRA comparison rerun wrote nothing; a relative path failed the driver's absolute-path assert",
+  "GrammarViz#92: the fixer's GuiFieldsProbe printed RETURNED, which processData also prints after catching an error; the validator's probe read the chart data",
+]
+rule = "A probe or harness is run once on an input where it must fail, and once where it must pass, before its result is read; a mutation harness runs the unmutated tree first and shows a zero diff, uses absolute paths, and treats identical failures across unrelated mutants as a broken harness."
+why = "A broken harness reports every mutant killed, and a probe that cannot fail reports every run as a pass."
+how = "Run the probe on a known-bad input and confirm it fails; run the harness with no mutation and inspect any non-empty diff before applying mutants."
+kind = "manual"
+why_manual = "Harness runs happen outside the PR's diff."
+
+[[check]]
+id = "REVIEW-9"
+area = "review"
+title = "Overlapping open PRs are tested combined at their current heads"
+repos = ["all"]
+paths = ["**"]
+mistake = "jmotif-R#53 merged after its combined check with #54 had gone stale; #53's new test pinned RRA output that #54 changed, so #54 failed everywhere after the merge."
+caught_by = "CI"
+seen = [
+  "jmotif-R#53 and jmotif-R#54: re-pinned in c6e2c36",
+  "saxpy#29 and saxpy#30, jmotif-sax#46 and jmotif-sax#47, GI#36 and GI#40: combined builds rerun before the second merge",
+]
+rule = "Before merging one of two open PRs that change the same pipeline, merge the other's head into it and run the full gate; repeat after every new commit on either."
+why = "Each PR passes alone; their combination is what lands."
+how = "Make a scratch merge of both heads and run the gate; record its tree."
+kind = "manual"
+why_manual = "Overlap with other open PRs is not in this PR's diff."
+
+[[check]]
+id = "REVIEW-10"
+area = "review"
+title = "An algorithm change is prototyped before it is recommended"
+repos = ["GI", "GrammarViz", "jmotif-sax", "saxpy", "jmotif-R"]
+paths = ["src/main/**", "saxpy/**.py", "src/**.cpp"]
+mistake = "A redundancy pass for GI's pruning was recommended to the maintainer without a run; the existing comparison script showed it removes nothing on 56 of 56 grammars."
+caught_by = "author"
+seen = ["GI#36: the swap step replaced the no-op pass after a second ruling"]
+rule = "Before proposing an algorithm change for a ruling, run it against the existing comparison data and report the counts."
+why = "An untried proposal costs the maintainer a second decision."
+how = "Point to the run and its numbers in the proposal."
+kind = "manual"
+
+[[check]]
+id = "REVIEW-11"
+area = "review"
+title = "Check how sibling code already does it"
+repos = ["all"]
+paths = ["src/main/**", "R/**", "saxpy/**.py"]
+mistake = "One fixer avoided JCommander `required = true` to keep --help byte-identical while another repository's fixer used it, leaving the stack inconsistent."
+caught_by = "validator"
+seen = ["sax-vsm#29 against jmotif-sax#51 and sax-vsm's own SAXVSMClusteringCLI"]
+rule = "Before choosing how to do something (required options, error text, exit codes, grid parsing), find how the sibling tools in the same repository and the other repositories do it and match them, or say why not."
+why = "Two conventions in one stack confuse users and double the maintenance."
+how = "Grep the sibling repositories for the construct before writing it."
+kind = "manual"
+
+[[check]]
+id = "REVIEW-12"
+area = "review"
+title = "Re-read the PR head before the verdict"
+repos = ["all"]
+paths = ["**"]
+mistake = "A PR's head moved during its validation, so part of the verdict described an older commit."
+caught_by = "validator"
+seen = ["jmotif-sax#46: head moved while the jmotif-conformance#17 check ran"]
+rule = "A verdict names the head SHA it checked; before sending it, compare with the PR's current head and rerun what the new commits could touch; after a merge, check the merge tree equals the reviewed tree."
+why = "A verdict on an old head can approve code it never saw."
+how = "`gh pr view N --json headRefOid` before and after the review; `git rev-parse <merge>^{tree}` against the head's tree."
+kind = "manual"
+
+[[check]]
+id = "REVIEW-13"
+area = "review"
+title = "A local pass that reads a shared Maven repository is not evidence"
+repos = ["jmotif-sax", "GI", "GrammarViz", "sax-vsm", "hierarchical-clustering", "jmotif-conformance"]
+paths = ["pom.xml", "scripts/**", "src/**"]
+mistake = "A conformance run reported 65 of 65 locally while clean CI failed 4 Java cases: the local Maven repository held master code under the released jmotif-sax 2.0.2."
+caught_by = "CI"
+seen = ["jmotif-conformance#7: private .build/m2 since bfa4690"]
+rule = "Results that matter come from a build with `-Dmaven.repo.local=<fresh dir>` or from clean CI; local jars under released versions are compared with Central's sha1 first."
+why = "A shared local repository can hold anything installed under any version."
+how = "Rerun with a fresh local repository, or compare `~/.m2` jars with repo1.maven.org's .sha1 files."
+kind = "manual"
+
+[[check]]
+id = "REVIEW-14"
+area = "review"
+title = "Time one point before a long run"
+repos = ["sax-vsm", "GrammarViz", "jmotif-conformance"]
+paths = ["scripts/**", "benchmarks/**", "src/main/**"]
+mistake = "A UCR accuracy sweep was started on a 3 to 5 hour estimate from reading the code; one cross-validation point took 281 s, which meant days per dataset."
+caught_by = "author"
+seen = ["sax-vsm#21: incremental leave-one-out (issue sax-vsm#20) after the sweep was stopped"]
+rule = "Before a sweep, time one evaluation on the largest input and multiply."
+why = "Estimates from code structure miss constant factors by orders of magnitude."
+how = "Report the timed point next to the estimate."
+kind = "manual"
+
+[[check]]
+id = "REVIEW-15"
+area = "review"
+title = "Claims in a PR body are measured at the head"
+repos = ["all"]
+paths = ["**"]
+mistake = "A PR body said a workflow setting made the R-devel job install binary packages; the PR's own R-devel job built every package from source."
+caught_by = "validator"
+seen = ["jmotif-R#62: the R-devel job log shows 32 packages built from source and none installed as binaries"]
+rule = "Every number and behaviour claim in a PR body or commit message comes from a run at the current head, with the command; a claim taken from an earlier head or from documentation is rerun or dropped."
+why = "Reviewers and later readers take the PR body as the record; a claim from an earlier head or from a manual goes stale or was never true."
+how = "For each number or claim in the body, find the run or log that shows it; rerun what the latest commits could change."
+kind = "manual"

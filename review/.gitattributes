@@ -1,0 +1,2 @@
+# The fixture diff carries CR bytes on purpose (a CRLF file); keep them as committed.
+tests/fixtures/*.diff -text

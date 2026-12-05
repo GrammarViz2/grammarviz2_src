@@ -2,10 +2,12 @@ package net.seninp.grammarviz.view;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
+import java.lang.reflect.Field;
 import java.text.ParseException;
 import javax.swing.JFormattedTextField;
 import javax.swing.JTextField;
 import org.junit.Test;
+import net.seninp.gi.GIAlgorithm;
 import net.seninp.grammarviz.logic.CoverageCountStrategy;
 import net.seninp.grammarviz.session.UserSession;
 
@@ -99,30 +101,62 @@ public class TestOptionsThreshold {
     assertEquals(0.001, pane.getNormalizationThreshold(), 0.0);
   }
 
-  @Test
-  public void saveRejectsABadThresholdAndWritesNothing() throws ParseException {
+  /** Sets one of the pane's output-name fields, which the pane does not load from a session. */
+  private static void setOutputField(String name, String text) {
+    try {
+      Field f = GrammarvizOptionsPane.class.getDeclaredField(name);
+      f.setAccessible(true);
+      ((JTextField) f.get(null)).setText(text);
+    }
+    catch (ReflectiveOperationException e) {
+      throw new AssertionError(e);
+    }
+  }
+
+  /** A pane whose seven saved values all differ from a new session's defaults. */
+  private static GrammarvizOptionsPane paneWithNonDefaults() {
     UserSession shown = new UserSession();
     shown.countStrategy = CoverageCountStrategy.LEVEL;
+    shown.giAlgorithm = GIAlgorithm.SEQUITUR;
+    shown.ruleDensityOutputFileName = "density.txt";
     GrammarvizOptionsPane pane = new GrammarvizOptionsPane(shown);
+    setOutputField("outputGrammarFileName", "grammar.txt");
+    setOutputField("outputAnomalyFileName", "anomalies.txt");
+    setOutputField("outputChartsFolderName", "charts");
+    return pane;
+  }
+
+  @Test
+  public void saveRejectsABadThresholdAndWritesNothing() throws ParseException {
+    GrammarvizOptionsPane pane = paneWithNonDefaults();
+    UserSession defaults = new UserSession();
     for (String bad : new String[] { "0", "-0.01", "NaN", "0,05", "abc" }) {
       UserSession session = new UserSession();
       type(bad);
       assertThrows(bad, IllegalArgumentException.class, () -> pane.saveValues(session));
-      assertEquals(bad, 0.05, session.normalizationThreshold, 0.0);
-      assertEquals(bad, CoverageCountStrategy.COUNT, session.countStrategy);
+      assertEquals(bad, defaults.normalizationThreshold, session.normalizationThreshold, 0.0);
+      assertEquals(bad, defaults.countStrategy, session.countStrategy);
+      assertEquals(bad, defaults.giAlgorithm, session.giAlgorithm);
+      assertEquals(bad, defaults.ruleDensityOutputFileName, session.ruleDensityOutputFileName);
+      assertEquals(bad, defaults.grammarOutputFileName, session.grammarOutputFileName);
+      assertEquals(bad, defaults.anomaliesOutputFileName, session.anomaliesOutputFileName);
+      assertEquals(bad, defaults.chartsSaveFolder, session.chartsSaveFolder);
     }
   }
 
   @Test
-  public void saveWritesAGoodThreshold() throws ParseException {
-    UserSession shown = new UserSession();
-    shown.countStrategy = CoverageCountStrategy.LEVEL;
-    GrammarvizOptionsPane pane = new GrammarvizOptionsPane(shown);
+  public void saveWritesAGoodThresholdAndEveryField() throws ParseException {
+    GrammarvizOptionsPane pane = paneWithNonDefaults();
     UserSession session = new UserSession();
     type("0.0005");
     pane.saveValues(session);
     assertEquals(0.0005, session.normalizationThreshold, 0.0);
     assertEquals(CoverageCountStrategy.LEVEL, session.countStrategy);
+    assertEquals(GIAlgorithm.SEQUITUR, session.giAlgorithm);
+    assertEquals("density.txt", session.ruleDensityOutputFileName);
+    assertEquals("grammar.txt", session.grammarOutputFileName);
+    assertEquals("anomalies.txt", session.anomaliesOutputFileName);
+    assertEquals("charts", session.chartsSaveFolder);
   }
 
 }

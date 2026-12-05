@@ -43,8 +43,12 @@ public class TestCliThresholdExit {
     cmd.addAll(Arrays.asList(args));
     File err = File.createTempFile("cli-threshold", ".err");
     try {
-      Process p = new ProcessBuilder(cmd).redirectError(err)
-          .redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+      ProcessBuilder pb = new ProcessBuilder(cmd).redirectError(err)
+          .redirectOutput(ProcessBuilder.Redirect.DISCARD);
+      // the JVM prints "Picked up ..." on stderr when either is set, and stderr is compared exactly
+      pb.environment().remove("JAVA_TOOL_OPTIONS");
+      pb.environment().remove("JDK_JAVA_OPTIONS");
+      Process p = pb.start();
       assertTrue(mainClass.getSimpleName() + " did not exit", p.waitFor(60, TimeUnit.SECONDS));
       return new Result(p.exitValue(), Files.readAllLines(err.toPath(), StandardCharsets.UTF_8));
     }

@@ -115,21 +115,7 @@ public class GrammarVizController implements ActionListener {
     ActionListener discretizeAndGrammarListener = new ActionListener() {
       public void actionPerformed(ActionEvent event) {
 
-        StringBuffer logSB = new StringBuffer("running inference with settings:");
-
-        logSB.append(" SAX window: ").append(session.useSlidingWindow);
-        logSB.append(", SAX paa: ").append(session.useSlidingWindow);
-        logSB.append(", SAX alphabet: ").append(session.useSlidingWindow);
-
-        logSB.append(", sliding window:").append(session.useSlidingWindow);
-        logSB.append(", num.reduction:").append(session.useSlidingWindow);
-        logSB.append(", norm.threshold: ").append(session.useSlidingWindow);
-
-        logSB.append(", GI alg: ").append(session.giAlgorithm);
-
-        logSB.append(", grammar filename: ").append(session.useSlidingWindow);
-
-        log(logSB.toString());
+        log(settingsLogLine(session));
 
         try {
           model.processData(session.giAlgorithm, session.useSlidingWindow,
@@ -165,6 +151,21 @@ public class GrammarVizController implements ActionListener {
    * 
    * @param message the message to log.
    */
+  /**
+   * The log line that lists the settings an inference run uses.
+   *
+   * @param session the session the run reads.
+   * @return the line.
+   */
+  static String settingsLogLine(UserSession session) {
+    return "running inference with settings: SAX window: " + session.saxWindow
+        + ", SAX paa: " + session.saxPAA + ", SAX alphabet: " + session.saxAlphabet
+        + ", sliding window: " + session.useSlidingWindow
+        + ", num.reduction: " + session.numerosityReductionStrategy
+        + ", norm.threshold: " + session.normalizationThreshold + ", GI alg: "
+        + session.giAlgorithm + ", grammar filename: " + session.grammarOutputFileName;
+  }
+
   private void log(String message) {
     this.messageBoard
         .fire(new GrammarVizMessage(GrammarVizMessage.STATUS_MESSAGE, "controller: " + message));

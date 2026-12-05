@@ -107,6 +107,20 @@ master cannot be mistaken for the released jar.
   and `Infinity` are saved as typed, and text that is not a number, such as `0,05`, gets the
   warning (`normalization threshold must be a number > 0, got "0,05"`). The field shows the
   session's value with `Double.toString`, which reads back to the same value.
+- **The CLIs reject unknown options.** Since the CLIs were added, JCommander put every
+  argument they did not recognise into an unused list, so `--bogus 5`, a stray word or `--threshold=0.5`
+  (JCommander reads only `--threshold 0.5`) was ignored and the CLI ran on its defaults with
+  exit 0. `SamplerAnomaly --help` was ignored the same way and ended in a
+  `NullPointerException`. The three CLIs now stop while parsing the arguments and print one
+  line without a stack trace, `unknown option: --bogus` or `unexpected argument: stray`, and
+  exit with the codes of their other parsing errors (`GrammarVizAnomaly` and
+  `TS2SequiturGrammar` 1, `SamplerAnomaly` 255). `SamplerAnomaly --help` and `-h` print the
+  usage and exit 0, as the other two already did. A bad `-b` or `--subsample` with
+  `RRASAMPLED` or `EXPERIMENT` (GV-2 above) now also prints only its message, with exit 1 as
+  before; it printed the `IllegalArgumentException` with a stack trace. The other algorithms
+  still ignore `-b` and `--subsample`. Valid command lines give the same output as before.
+  `TestOptionParameters` checks the parameter classes and `TestCliOptionsExit` runs each CLI
+  in a child JVM.
 
 ### Changed
 - **Library users no longer inherit Logback (GV-10).** `logback-classic` reached every project

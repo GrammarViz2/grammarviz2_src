@@ -147,11 +147,6 @@ public class GrammarVizController implements ActionListener {
   }
 
   /**
-   * Performs logging messages distribution.
-   * 
-   * @param message the message to log.
-   */
-  /**
    * The log line that lists the settings an inference run uses.
    *
    * @param session the session the run reads.
@@ -166,6 +161,11 @@ public class GrammarVizController implements ActionListener {
         + session.giAlgorithm + ", grammar filename: " + session.grammarOutputFileName;
   }
 
+  /**
+   * Performs logging messages distribution.
+   * 
+   * @param message the message to log.
+   */
   private void log(String message) {
     this.messageBoard
         .fire(new GrammarVizMessage(GrammarVizMessage.STATUS_MESSAGE, "controller: " + message));

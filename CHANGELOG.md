@@ -276,8 +276,9 @@ master cannot be mistaken for the released jar.
   `findBestDiscordForIntervals` impute the series they are given too. Infinite values are kept,
   and a NaN between an infinite value and another valid value stays NaN, because the
   expression computes `inf - inf`; jMotif/SAX#52 does the same.
-  The CLIs log `replaced 8 NaN values by linear interpolation`, and the GUI shows the same line
-  in its log pane. A series of NaN only is an error: the CLIs print `unable to impute NaN: all
+  The CLIs log `replaced 8 NaN values by linear interpolation`; the GUI's log pane shows the
+  count with the file name, `model: replaced 8 NaN values of <file> by linear interpolation`.
+  A series of NaN only is an error: the CLIs print `unable to impute NaN: all
   5 values of the series are NaN` and exit 1 (`SamplerAnomaly` 255), and the GUI shows the
   message and keeps no series. Before, the CLIs passed NaN on to jmotif-sax and RRA compared
   spans that held NaN: on the first 800 points of ecg0606 with 8 NaN (at 0, 1, 250, 400 to 403
@@ -291,7 +292,7 @@ master cannot be mistaken for the released jar.
   distance is the round-off of a repeating pattern. RRA now stops when the best remaining
   candidate's distance is below `RRAImplementation.DISCORD_TOLERANCE` (1e-9, strictly), returns
   the discords found so far, and logs one INFO line (`stopping the discord search: the best
-  remaining candidate, at 450, has the NN distance 5.2E-16, below the tolerance 1.0E-9; 0
+  remaining candidate, at 450, has the NN distance 5.201939223160395E-16, below the tolerance 1.0E-9; 0
   discords found`). Every release stopped only at a distance of exactly 0: ten periods of
   `sin(2 pi i / 50)` with one rule per period gave three discords in 1.0.0 and 3.0.7, at 450,
   300 and 350 with distances of about 5e-16, and now give none. `RRAValidation.isValidDiscord`

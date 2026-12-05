@@ -120,9 +120,12 @@ public class TestToBoundaries {
     assertEquals(20, GrammarVizAnomaly.lastVisited(10, 20, 10));
     assertEquals(90, GrammarVizAnomaly.lastVisited(10, 95, 20));
     assertEquals(100, GrammarVizAnomaly.lastVisited(100, 100, 10));
-    // max - min overflows an int here
-    assertEquals(Integer.MAX_VALUE, GrammarVizAnomaly.lastVisited(-3, Integer.MAX_VALUE, 1));
     assertEquals(2147483640, GrammarVizAnomaly.lastVisited(10, Integer.MAX_VALUE, 10));
+    // with a negative minimum, max - min exceeds Integer.MAX_VALUE; at step 1 int arithmetic
+    // wraps back to the right answer, so only step 3 checks the long arithmetic (int gives
+    // 2147483647). toBoundaries rejects such a minimum before it calls lastVisited.
+    assertEquals(Integer.MAX_VALUE, GrammarVizAnomaly.lastVisited(-3, Integer.MAX_VALUE, 1));
+    assertEquals(2147483646, GrammarVizAnomaly.lastVisited(-3, Integer.MAX_VALUE, 3));
   }
 
   // ruling 6: a grid in which every PAA size exceeds every window size samples no point; before,

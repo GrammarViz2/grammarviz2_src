@@ -272,16 +272,65 @@ public class TestCliOptionsExit {
     Result r = run(GrammarVizAnomaly.class, "-i", DATA, "-o", dir.resolve("out").toString(),
         "-alg", "EXPERIMENT", "-n", "1", "-b", "100 120 20 4 5 1 3 4 1");
     assertEquals(String.join("\n", r.stderr), 0, r.exitCode);
+    assertEquals(Arrays.asList("100,4,3", "100,4,4", "100,5,3", "100,5,4", "120,4,3", "120,4,4",
+        "120,5,3", "120,5,4"), experimentPoints(r));
+  }
+
+  /** The window,PAA,alphabet triples EXPERIMENT logs, one per grid point, in order. */
+  private static List<String> experimentPoints(Result r) {
     List<String> points = new ArrayList<>();
-    Pattern point = Pattern.compile(".* # (\\d+,\\d+,\\d+),.*");
+    Pattern point = Pattern.compile(".* # (-?\\d+,-?\\d+,-?\\d+),.*");
     for (String line : r.stdout) {
       Matcher m = point.matcher(line);
       if (m.matches()) {
         points.add(m.group(1));
       }
     }
-    assertEquals(Arrays.asList("100,4,3", "100,4,4", "100,5,3", "100,5,4", "120,4,3", "120,4,4",
-        "120,5,3", "120,5,4"), points);
+    return points;
+  }
+
+  /** The best point RRASAMPLED prints, as "window,PAA,alphabet", or null if it prints none. */
+  private static String bestPoint(Result r) {
+    Pattern best = Pattern.compile(".*best parameters are SampledPoint "
+        + "\\[window=(-?\\d+), paa=(-?\\d+), alphabet=(-?\\d+),.*");
+    for (String line : r.stdout) {
+      Matcher m = best.matcher(line);
+      if (m.matches()) {
+        return m.group(1) + "," + m.group(2) + "," + m.group(3);
+      }
+    }
+    return null;
+  }
+
+  private static Result sampled(String grid) throws Exception {
+    Path dir = Files.createTempDirectory("cli-options");
+    Result r = run(GrammarVizAnomaly.class, "-i", DATA, "-o", dir.resolve("out").toString(),
+        "-alg", "RRASAMPLED", "-n", "1", "-b", grid);
+    assertEquals(String.join("\n", r.stderr), 0, r.exitCode);
+    return r;
+  }
+
+  @Test(timeout = 120000)
+  public void rraSampledVisitsTheGridMaxima() throws Exception {
+    // ruling 18 for the RRASAMPLED loop, which prints only the best point: with the window
+    // maximum exclusive, the first grid has no point ("no valid parameter samples") and the
+    // second has its best point at window 100, not 120
+    assertEquals("120,4,4", bestPoint(sampled("120 120 20 4 5 1 3 4 1")));
+    assertEquals("120,5,3", bestPoint(sampled("100 120 20 4 5 1 3 3 1")));
+  }
+
+  @Test(timeout = 120000)
+  public void aStepPastIntegerMaxValueEndsTheGrid() throws Exception {
+    // the grid loops count in long: in int, 100 + 2147483647 wraps to a negative window, the
+    // loop goes on, and EXPERIMENT sampled 49 windows (100, 98, 96, ...) that are not in the
+    // grid, and RRASAMPLED's best point had window 72
+    String grid = "100 100 2147483647 4 4 1 3 3 1";
+    Path dir = Files.createTempDirectory("cli-options");
+    Result r = run(GrammarVizAnomaly.class, "-i", DATA, "-o", dir.resolve("out").toString(),
+        "-alg", "EXPERIMENT", "-n", "1", "-b", grid);
+    assertEquals(String.join("\n", r.stderr), 0, r.exitCode);
+    assertEquals(Arrays.asList("100,4,3"), experimentPoints(r));
+    assertEquals("100,4,3", bestPoint(sampled(grid)));
   }
 
   @Test(timeout = 120000)

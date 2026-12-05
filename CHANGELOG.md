@@ -28,6 +28,11 @@ master cannot be mistaken for the released jar.
   same. The program behind the old values was not committed.
 
 ### Fixed
+- **The Options dialog shows the session's output names.** It loaded only the rule-density
+  file name; the grammar file, anomalies file and charts folder fields showed empty text on
+  the first open, or the names from the previous session, and Save wrote those back. It now
+  loads all four. No result changes: of the four names only the rule-density file is read
+  anywhere, by the chart panel; the other three appear only in the dialog's log line.
 - **RRA compares flat spans (GV-26).** RRA computed a span's standard deviation with the
   one-pass formula sqrt((n·Σx² − (Σx)²) / n²). On a constant span whose value is not exactly
   representable, such as asys40's 168-point flatline at 30.4, rounding made the radicand

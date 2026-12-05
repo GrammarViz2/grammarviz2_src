@@ -295,6 +295,9 @@ public class GrammarvizOptionsPane extends JPanel {
     //
     // the output parameters
     outputRuleCoverageFilename.setText(userSession.ruleDensityOutputFileName);
+    outputGrammarFileName.setText(userSession.grammarOutputFileName);
+    outputAnomalyFileName.setText(userSession.anomaliesOutputFileName);
+    outputChartsFolderName.setText(userSession.chartsSaveFolder);
   }
 
   public CoverageCountStrategy getSelectedStrategyValue() {

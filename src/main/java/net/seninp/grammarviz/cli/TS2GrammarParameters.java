@@ -31,13 +31,17 @@ public class TS2GrammarParameters {
   public static String OUT_FILE;
 
   // discretization parameters
-  @Parameter(names = { "--window_size", "-w" }, description = "Sliding window size")
+  @Parameter(names = { "--window_size", "-w" }, description = "Sliding window size, at least 2",
+      validateValueWith = SaxSizeValidator.Window.class)
   public static int SAX_WINDOW_SIZE = 30;
 
-  @Parameter(names = { "--word_size", "-p" }, description = "PAA word size")
+  @Parameter(names = { "--word_size", "-p" },
+      description = "PAA word size, at least 1 and at most the window size",
+      validateValueWith = SaxSizeValidator.Paa.class)
   public static int SAX_PAA_SIZE = 6;
 
-  @Parameter(names = { "--alphabet_size", "-a" }, description = "SAX alphabet size")
+  @Parameter(names = { "--alphabet_size", "-a" }, description = "SAX alphabet size, 2 to 20",
+      validateValueWith = SaxSizeValidator.Alphabet.class)
   public static int SAX_ALPHABET_SIZE = 4;
 
   @Parameter(names = "--strategy", description = "Numerosity reduction strategy")

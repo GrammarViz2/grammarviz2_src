@@ -3,6 +3,7 @@ package net.seninp.grammarviz;
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileWriter;
+import java.io.IOException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -30,8 +31,11 @@ import net.seninp.gi.sequitur.SequiturFactory;
 import net.seninp.grammarviz.anomaly.AnomalyAlgorithm;
 import net.seninp.grammarviz.anomaly.RRAImplementation;
 import net.seninp.grammarviz.anomaly.RRAIntervalBuilder;
+import net.seninp.grammarviz.cli.CliChecks;
+import net.seninp.grammarviz.cli.SaxSizeValidator;
 import net.seninp.jmotif.distance.EuclideanDistance;
 import net.seninp.jmotif.sax.NumerosityReductionStrategy;
+import net.seninp.jmotif.sax.SAXException;
 import net.seninp.jmotif.sax.SAXProcessor;
 import net.seninp.jmotif.sax.TSProcessor;
 import net.seninp.jmotif.sax.datastructure.SAXRecords;
@@ -76,161 +80,203 @@ public class GrammarVizAnomaly {
     // an argument that starts with @ is taken literally, not as a file of arguments
     JCommander jct = JCommander.newBuilder().addObject(params).expandAtSign(false).build();
 
-    if (0 == args.length) {
-      jct.usage();
+    try {
+      jct.parse(args);
+      if (!params.help && usesPaa(GrammarVizAnomalyParameters.ALGORITHM)) {
+        SaxSizeValidator.checkPaaFitsWindow(GrammarVizAnomalyParameters.SAX_WINDOW_SIZE,
+            GrammarVizAnomalyParameters.SAX_PAA_SIZE);
+      }
     }
-    else {
-
-      try {
-        jct.parse(args);
+    catch (ParameterException e) {
+      // a bad, unknown or missing argument such as --threshold 0: one Error: line, not a stack
+      // trace; with no arguments at all (-i missing) the usage follows (ruling 84)
+      System.err.println("Error: " + e.getMessage());
+      if (0 == args.length) {
+        StringBuilder usage = new StringBuilder();
+        jct.getUsageFormatter().usage(usage);
+        System.err.println(usage);
       }
-      catch (ParameterException e) {
-        // a bad argument such as --threshold 0: print the reason, not a stack trace
-        System.err.println(e.getMessage());
-        System.exit(1);
-      }
-      if (params.help) {
-        jct.usage();
-        return;
-      }
-      // get params printed
-      //
-      StringBuffer sb = new StringBuffer(1024);
-      sb.append(CR).append("GrammarViz2 CLI anomaly discovery").append(CR);
-      sb.append("parameters:").append(CR);
+      System.exit(1);
+    }
+    if (params.help) {
+      jct.usage();
+      return;
+    }
+    // get params printed
+    //
+    StringBuffer sb = new StringBuffer(1024);
+    sb.append(CR).append("GrammarViz2 CLI anomaly discovery").append(CR);
+    sb.append("parameters:").append(CR);
 
-      sb.append(" input file:                  ").append(GrammarVizAnomalyParameters.IN_FILE)
-          .append(CR);
-      sb.append(" output files prefix:         ").append(GrammarVizAnomalyParameters.OUT_FILE)
-          .append(CR);
+    sb.append(" input file:                  ").append(GrammarVizAnomalyParameters.IN_FILE)
+        .append(CR);
+    sb.append(" output files prefix:         ").append(GrammarVizAnomalyParameters.OUT_FILE)
+        .append(CR);
 
-      sb.append(" Algorithm implementation:    ").append(GrammarVizAnomalyParameters.ALGORITHM)
-          .append(CR);
-      sb.append(" Num. of discords to report:  ").append(GrammarVizAnomalyParameters.DISCORDS_NUM)
-          .append(CR);
+    sb.append(" Algorithm implementation:    ").append(GrammarVizAnomalyParameters.ALGORITHM)
+        .append(CR);
+    sb.append(" Num. of discords to report:  ").append(GrammarVizAnomalyParameters.DISCORDS_NUM)
+        .append(CR);
 
+    if (!(AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)
+        || AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM))) {
+      sb.append(" SAX sliding window size:     ")
+          .append(GrammarVizAnomalyParameters.SAX_WINDOW_SIZE).append(CR);
+    }
+
+    if (!(AnomalyAlgorithm.BRUTEFORCE.equals(GrammarVizAnomalyParameters.ALGORITHM))) {
       if (!(AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)
           || AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM))) {
-        sb.append(" SAX sliding window size:     ")
-            .append(GrammarVizAnomalyParameters.SAX_WINDOW_SIZE).append(CR);
+        sb.append(" SAX PAA size:                ")
+            .append(GrammarVizAnomalyParameters.SAX_PAA_SIZE).append(CR);
+        sb.append(" SAX alphabet size:           ")
+            .append(GrammarVizAnomalyParameters.SAX_ALPHABET_SIZE).append(CR);
       }
+      sb.append(" SAX numerosity reduction:    ")
+          .append(GrammarVizAnomalyParameters.SAX_NR_STRATEGY).append(CR);
+      sb.append(" SAX normalization threshold: ")
+          .append(GrammarVizAnomalyParameters.SAX_NORM_THRESHOLD).append(CR);
+    }
 
-      if (!(AnomalyAlgorithm.BRUTEFORCE.equals(GrammarVizAnomalyParameters.ALGORITHM))) {
-        if (!(AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)
-            || AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM))) {
-          sb.append(" SAX PAA size:                ")
-              .append(GrammarVizAnomalyParameters.SAX_PAA_SIZE).append(CR);
-          sb.append(" SAX alphabet size:           ")
-              .append(GrammarVizAnomalyParameters.SAX_ALPHABET_SIZE).append(CR);
-        }
-        sb.append(" SAX numerosity reduction:    ")
-            .append(GrammarVizAnomalyParameters.SAX_NR_STRATEGY).append(CR);
-        sb.append(" SAX normalization threshold: ")
-            .append(GrammarVizAnomalyParameters.SAX_NORM_THRESHOLD).append(CR);
-      }
+    if (AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)
+        || AnomalyAlgorithm.RRA.equals(GrammarVizAnomalyParameters.ALGORITHM)
+        || AnomalyAlgorithm.RRAPRUNED.equals(GrammarVizAnomalyParameters.ALGORITHM)
+        || AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
+      sb.append(" GI Algorithm:                ")
+          .append(GrammarVizAnomalyParameters.GI_ALGORITHM_IMPLEMENTATION).append(CR);
+      sb.append(" RRA span cache budget, MiB:  ")
+          .append(GrammarVizAnomalyParameters.SPAN_CACHE_MB).append(CR);
+    }
 
-      if (AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)
-          || AnomalyAlgorithm.RRA.equals(GrammarVizAnomalyParameters.ALGORITHM)
-          || AnomalyAlgorithm.RRAPRUNED.equals(GrammarVizAnomalyParameters.ALGORITHM)
-          || AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
-        sb.append(" GI Algorithm:                ")
-            .append(GrammarVizAnomalyParameters.GI_ALGORITHM_IMPLEMENTATION).append(CR);
-        sb.append(" RRA span cache budget, MiB:  ")
-            .append(GrammarVizAnomalyParameters.SPAN_CACHE_MB).append(CR);
-      }
+    if (AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)
+        || AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
+      sb.append(" Grid boundaries:             ")
+          .append(GrammarVizAnomalyParameters.GRID_BOUNDARIES).append(CR);
+    }
 
-      if (AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)
-          || AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
-        sb.append(" Grid boundaries:             ")
-            .append(GrammarVizAnomalyParameters.GRID_BOUNDARIES).append(CR);
-      }
+    if ((AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)
+        || AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM))
+        && !(Double.isNaN(GrammarVizAnomalyParameters.SUBSAMPLING_FRACTION))) {
+      sb.append(" Subsampling fraction:        ")
+          .append(GrammarVizAnomalyParameters.SUBSAMPLING_FRACTION).append(CR);
+    }
 
-      if ((AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)
-          || AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM))
-          && !(Double.isNaN(GrammarVizAnomalyParameters.SUBSAMPLING_FRACTION))) {
-        sb.append(" Subsampling fraction:        ")
-            .append(GrammarVizAnomalyParameters.SUBSAMPLING_FRACTION).append(CR);
-      }
+    System.out.println(sb.toString());
 
-      System.out.println(sb.toString());
+    try {
+      run();
+    }
+    catch (IOException | SAXException | IllegalArgumentException e) {
+      // a bad -b or --subsample, a missing input, an unwritable output, a series that is
+      // empty, NaN only, infinite somewhere or shorter than the window, or a library error:
+      // one Error: line, not a stack trace
+      System.err.println("Error: " + e.getMessage());
+      System.exit(1);
+    }
+  }
 
-      // check the sampling parameters before reading the data
-      if (AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)
-          || AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
-        try {
-          toBoundaries(GrammarVizAnomalyParameters.GRID_BOUNDARIES);
-          checkSubsamplingFraction(GrammarVizAnomalyParameters.SUBSAMPLING_FRACTION);
-        }
-        catch (IllegalArgumentException e) {
-          // a bad -b or --subsample: print the reason, not a stack trace
-          System.err.println(e.getMessage());
-          System.exit(1);
-        }
-      }
+  /**
+   * True for the algorithms that discretize with -w and -p: HOTSAX, RRA and RRAPRUNED.
+   *
+   * @param algorithm the -alg value.
+   * @return true if the PAA size must not exceed the window size.
+   */
+  static boolean usesPaa(AnomalyAlgorithm algorithm) {
+    return AnomalyAlgorithm.HOTSAX.equals(algorithm) || AnomalyAlgorithm.RRA.equals(algorithm)
+        || AnomalyAlgorithm.RRAPRUNED.equals(algorithm);
+  }
 
-      // read the file
-      //
-      LOGGER.info("Reading data ...");
-      double[] series = tp.readTS(GrammarVizAnomalyParameters.IN_FILE, 0);
-      LOGGER.info("read " + series.length + " points from " + GrammarVizAnomalyParameters.IN_FILE);
+  /**
+   * True for the algorithms that write the -o files: every RRA variant.
+   *
+   * @param algorithm the -alg value.
+   * @return true if the algorithm writes prefix_coverage.txt and prefix_distances.txt.
+   */
+  static boolean writesOutputFiles(AnomalyAlgorithm algorithm) {
+    return !(AnomalyAlgorithm.HOTSAX.equals(algorithm)
+        || AnomalyAlgorithm.BRUTEFORCE.equals(algorithm));
+  }
 
-      // check the window sizes against the series before any work
-      try {
-        series = imputeNaN(series);
-        if (AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)
-            || AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
-          checkGridFitsSeries(toBoundaries(GrammarVizAnomalyParameters.GRID_BOUNDARIES),
-              series.length, GrammarVizAnomalyParameters.SUBSAMPLING_FRACTION);
-        }
-        else {
-          checkWindowFitsSeries(GrammarVizAnomalyParameters.SAX_WINDOW_SIZE, series.length);
-        }
-      }
-      catch (IllegalArgumentException e) {
-        System.err.println(e.getMessage());
-        System.exit(1);
-      }
+  /**
+   * Checks the grid and the files, reads the series and runs the selected algorithm.
+   *
+   * @throws Exception if an error occurs; the arguments, the files and the series are checked
+   *     first, with IllegalArgumentException or IOException.
+   */
+  private static void run() throws Exception {
 
-      // switch logic according to the algorithm selection
-      //
-      if (AnomalyAlgorithm.BRUTEFORCE.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
-        findBruteForce(series, GrammarVizAnomalyParameters.SAX_WINDOW_SIZE,
-            GrammarVizAnomalyParameters.DISCORDS_NUM,
-            GrammarVizAnomalyParameters.SAX_NORM_THRESHOLD);
-      }
-      else if (AnomalyAlgorithm.HOTSAX.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
-        findHotSax(series, GrammarVizAnomalyParameters.DISCORDS_NUM,
-            GrammarVizAnomalyParameters.SAX_WINDOW_SIZE, GrammarVizAnomalyParameters.SAX_PAA_SIZE,
-            GrammarVizAnomalyParameters.SAX_ALPHABET_SIZE,
-            GrammarVizAnomalyParameters.SAX_NR_STRATEGY,
-            GrammarVizAnomalyParameters.SAX_NORM_THRESHOLD);
-      }
-      else if (AnomalyAlgorithm.RRA.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
-        findRRA(series, GrammarVizAnomalyParameters.SAX_WINDOW_SIZE,
-            GrammarVizAnomalyParameters.SAX_PAA_SIZE, GrammarVizAnomalyParameters.SAX_ALPHABET_SIZE,
-            GrammarVizAnomalyParameters.SAX_NR_STRATEGY, GrammarVizAnomalyParameters.DISCORDS_NUM,
-            GrammarVizAnomalyParameters.GI_ALGORITHM_IMPLEMENTATION,
-            GrammarVizAnomalyParameters.OUT_FILE, GrammarVizAnomalyParameters.SAX_NORM_THRESHOLD);
-      }
-      else if (AnomalyAlgorithm.RRAPRUNED.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
-        findRRAPruned(series, GrammarVizAnomalyParameters.SAX_WINDOW_SIZE,
-            GrammarVizAnomalyParameters.SAX_PAA_SIZE, GrammarVizAnomalyParameters.SAX_ALPHABET_SIZE,
-            GrammarVizAnomalyParameters.SAX_NR_STRATEGY, GrammarVizAnomalyParameters.DISCORDS_NUM,
-            GrammarVizAnomalyParameters.GI_ALGORITHM_IMPLEMENTATION,
-            GrammarVizAnomalyParameters.OUT_FILE, GrammarVizAnomalyParameters.SAX_NORM_THRESHOLD);
-      }
-      else if (AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
-        findRRASampled(series, GrammarVizAnomalyParameters.GRID_BOUNDARIES,
-            GrammarVizAnomalyParameters.SAX_NR_STRATEGY, GrammarVizAnomalyParameters.DISCORDS_NUM,
-            GrammarVizAnomalyParameters.GI_ALGORITHM_IMPLEMENTATION,
-            GrammarVizAnomalyParameters.OUT_FILE, GrammarVizAnomalyParameters.SAX_NORM_THRESHOLD);
-      }
-      else if (AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
-        findRRAExperiment(series, GrammarVizAnomalyParameters.GRID_BOUNDARIES,
-            GrammarVizAnomalyParameters.SAX_NR_STRATEGY, GrammarVizAnomalyParameters.DISCORDS_NUM,
-            GrammarVizAnomalyParameters.GI_ALGORITHM_IMPLEMENTATION,
-            GrammarVizAnomalyParameters.OUT_FILE, GrammarVizAnomalyParameters.SAX_NORM_THRESHOLD);
-      }
+    // check the sampling parameters before reading the data
+    if (AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)
+        || AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
+      toBoundaries(GrammarVizAnomalyParameters.GRID_BOUNDARIES);
+      checkSubsamplingFraction(GrammarVizAnomalyParameters.SUBSAMPLING_FRACTION);
+    }
+
+    // check the files before reading the data
+    CliChecks.checkInput(GrammarVizAnomalyParameters.IN_FILE);
+    String prefix = GrammarVizAnomalyParameters.OUT_FILE;
+    if (!prefix.isEmpty() && writesOutputFiles(GrammarVizAnomalyParameters.ALGORITHM)) {
+      CliChecks.checkOutput(prefix + "_coverage.txt");
+      CliChecks.checkOutput(prefix + "_distances.txt");
+    }
+
+    // read the file
+    //
+    LOGGER.info("Reading data ...");
+    double[] series = CliChecks.readSeries(GrammarVizAnomalyParameters.IN_FILE, LOGGER);
+    LOGGER.info("read " + series.length + " points from " + GrammarVizAnomalyParameters.IN_FILE);
+
+    // check the window sizes against the series before any work
+    CliChecks.checkNotEmpty(series);
+    series = imputeNaN(series);
+    if (AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)
+        || AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
+      checkGridFitsSeries(toBoundaries(GrammarVizAnomalyParameters.GRID_BOUNDARIES),
+          series.length, GrammarVizAnomalyParameters.SUBSAMPLING_FRACTION);
+    }
+    else {
+      checkWindowFitsSeries(GrammarVizAnomalyParameters.SAX_WINDOW_SIZE, series.length);
+    }
+
+    // switch logic according to the algorithm selection
+    //
+    if (AnomalyAlgorithm.BRUTEFORCE.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
+      findBruteForce(series, GrammarVizAnomalyParameters.SAX_WINDOW_SIZE,
+          GrammarVizAnomalyParameters.DISCORDS_NUM,
+          GrammarVizAnomalyParameters.SAX_NORM_THRESHOLD);
+    }
+    else if (AnomalyAlgorithm.HOTSAX.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
+      findHotSax(series, GrammarVizAnomalyParameters.DISCORDS_NUM,
+          GrammarVizAnomalyParameters.SAX_WINDOW_SIZE, GrammarVizAnomalyParameters.SAX_PAA_SIZE,
+          GrammarVizAnomalyParameters.SAX_ALPHABET_SIZE,
+          GrammarVizAnomalyParameters.SAX_NR_STRATEGY,
+          GrammarVizAnomalyParameters.SAX_NORM_THRESHOLD);
+    }
+    else if (AnomalyAlgorithm.RRA.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
+      findRRA(series, GrammarVizAnomalyParameters.SAX_WINDOW_SIZE,
+          GrammarVizAnomalyParameters.SAX_PAA_SIZE, GrammarVizAnomalyParameters.SAX_ALPHABET_SIZE,
+          GrammarVizAnomalyParameters.SAX_NR_STRATEGY, GrammarVizAnomalyParameters.DISCORDS_NUM,
+          GrammarVizAnomalyParameters.GI_ALGORITHM_IMPLEMENTATION,
+          GrammarVizAnomalyParameters.OUT_FILE, GrammarVizAnomalyParameters.SAX_NORM_THRESHOLD);
+    }
+    else if (AnomalyAlgorithm.RRAPRUNED.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
+      findRRAPruned(series, GrammarVizAnomalyParameters.SAX_WINDOW_SIZE,
+          GrammarVizAnomalyParameters.SAX_PAA_SIZE, GrammarVizAnomalyParameters.SAX_ALPHABET_SIZE,
+          GrammarVizAnomalyParameters.SAX_NR_STRATEGY, GrammarVizAnomalyParameters.DISCORDS_NUM,
+          GrammarVizAnomalyParameters.GI_ALGORITHM_IMPLEMENTATION,
+          GrammarVizAnomalyParameters.OUT_FILE, GrammarVizAnomalyParameters.SAX_NORM_THRESHOLD);
+    }
+    else if (AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
+      findRRASampled(series, GrammarVizAnomalyParameters.GRID_BOUNDARIES,
+          GrammarVizAnomalyParameters.SAX_NR_STRATEGY, GrammarVizAnomalyParameters.DISCORDS_NUM,
+          GrammarVizAnomalyParameters.GI_ALGORITHM_IMPLEMENTATION,
+          GrammarVizAnomalyParameters.OUT_FILE, GrammarVizAnomalyParameters.SAX_NORM_THRESHOLD);
+    }
+    else if (AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
+      findRRAExperiment(series, GrammarVizAnomalyParameters.GRID_BOUNDARIES,
+          GrammarVizAnomalyParameters.SAX_NR_STRATEGY, GrammarVizAnomalyParameters.DISCORDS_NUM,
+          GrammarVizAnomalyParameters.GI_ALGORITHM_IMPLEMENTATION,
+          GrammarVizAnomalyParameters.OUT_FILE, GrammarVizAnomalyParameters.SAX_NORM_THRESHOLD);
     }
   }
 

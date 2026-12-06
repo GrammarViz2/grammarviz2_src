@@ -8,6 +8,58 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 Master builds as `3.0.8-SNAPSHOT` until the next release, so a local `mvn install` of
 master cannot be mistaken for the released jar.
 
+### Command lines and file readers (audit 2)
+- **Missing values keep their position (GV2-P1-02, ruling 37).** The three CLIs and the GUI
+  loader read through one reader: a blank line, `nan`, `NaN` and `NA` become NaN and are
+  imputed. Before, all but `NaN` were skipped and later points moved up (ECG 0606 with `nan` at
+  rows 400-403: first RRA discord at 415, not 419). Other text rows are still skipped: the CLIs
+  log one INFO line per row, now from the CLI's own logger instead of jmotif-sax's
+  `TSProcessor`, and the GUI logs the count. A trailing blank line now adds one point, equal to
+  the last value.
+- **Infinite values are rejected (GV2-P1-03, ruling 24).** `inf`, `-inf`, `Infinity` and
+  numbers that overflow, such as `1e400`, stop the CLIs with
+  `Error: series must be finite, got Inf at index N` and fail the GUI load with the same text.
+  Before, the CLIs ran on them and exited 0, and the GUI skipped `Infinity` but loaded `1e400`.
+- **The GUI parses numbers as the CLIs do (GV2-P1-02).** The loader used `BigDecimal`; it now
+  uses `Double.parseDouble`. `1.5d`, `1.5f` and hex such as `0x1p1` now load (they were
+  skipped), `-0` keeps its sign, and Arabic-Indic and fullwidth digits (`١`, `１`), which
+  loaded before, are now skipped as text.
+- **SamplerAnomaly rejects a file that is not UTF-8.** It prints
+  `Error: cannot read input file x: it is not UTF-8 text`; before, it replaced the bad bytes.
+  The other CLIs failed on such a file before too, with a stack trace.
+- **An imputed value that overflows is rejected (ruling 49).** `NaNImputation.interpolateNaN`
+  fails on `{1.7e308, NaN, -1.7e308}` with `series must be finite, got -Inf at index 1` (the
+  filled position), and on an infinite input value (ruling 32), as jmotif-sax 2.1.0 does.
+  Before, the gap was filled with -Infinity and the CLIs exited 0; the CLIs now print the
+  message as an `Error:` line and the GUI as a load error. Other inputs keep their bits.
+- **Every error is one `Error:` line (GV2-P1-05, -07; rulings 39, 75, 76).** Argument errors,
+  a missing or unreadable input, an unwritable output, an empty, NaN-only or too-short series,
+  with exit 1 (SamplerAnomaly 255) and no stack trace. Messages without the prefix now have it.
+  The file messages are jMotif/GI's (`cannot write output file x: no such directory d`).
+- **`-w`, `-p`, `-a`, `-n` and `--span_cache_mb` are checked while parsing (GV2-P1-04, -05;
+  rulings 5, 39).** Now refused: window below 2, PAA below 1, PAA above the window (HOTSAX, RRA,
+  RRAPRUNED, TS2SequiturGrammar, SamplerAnomaly), alphabet outside 2..20, `-n` below 1, a
+  negative or NaN cache budget. Before, `-w 1`, `-p 0`, `-n 0`, and BRUTEFORCE's `-w 0` and
+  `-n -1` exited 0 with no discord; the others ended in a stack trace. The ranges apply even
+  to an option the algorithm ignores: `-alg RRASAMPLED -w 1` now exits 1.
+- **GrammarVizAnomaly checks the `-o` files before reading the data (GV2-P1-07).** Before, an
+  unwritable prefix failed after the discords were printed. HOTSAX and BRUTEFORCE write no file
+  and do not check it.
+- **TS2SequiturGrammar no longer exits 0 on a read-only output file (GV2-P1-07).** It prints
+  `Error: cannot write output file x: permission denied` and exits 1. `RulesWriter.write` now
+  throws IOException instead of logging the error.
+- **No arguments is an argument error (ruling 84).** Each CLI prints an `Error:` line naming
+  its missing required options, then the usage, on stderr, and exits 1 (SamplerAnomaly 255),
+  as GI's CLIs do; before, it printed the usage and exited 0. `--help` still exits 0.
+- **SamplerAnomaly is a CLI like the others (GV2-P1-06, ruling 83).** `-d` and `-o` are
+  required, `--algorithm SEQUITUR` now builds a Sequitur grammar (it was ignored; the default is
+  RePair, as before, so default output is unchanged), and the parameters are printed.
+- **SamplerAnomaly often stops after one discord at its default threshold of 0.5 (ruling 86).**
+  A flat span now compares as zeros. ecg0606's SD is 0.376, so at 0.5 almost every span is
+  flat: at `-w 100 -p 4 -a 4 -n 2` both grammars stop after the same single discord, two flat
+  spans being at distance 0.0. With `--threshold 0.01`, the other CLIs' default, each finds 2.
+- **README:** three CLIs, not two; the `-alg` list includes EXPERIMENT (GV2-P1-16).
+
 ### RRA results and the jmotif-sax 2.1.0 pin
 - **jmotif-sax 2.0.3 → 2.1.0.** BRUTEFORCE and HOTSAX now stop below the 1e-9 tolerance (a
   repeating sine gives no discord; 2.0.3 gave as many as asked, at about 1e-14) and their

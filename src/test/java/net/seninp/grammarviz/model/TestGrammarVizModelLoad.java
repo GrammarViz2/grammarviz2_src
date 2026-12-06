@@ -102,8 +102,9 @@ public class TestGrammarVizModelLoad {
 
   @Test
   public void blankLineDoesNotTruncate() throws Exception {
+    // ruling 37: the blank line is a missing value; before, it was skipped: 10, 20, 30, 40
     load(file("midbad.txt", "10.0\n20.0\n\n30.0\n40.0\n"), "");
-    assertArrayEquals(new double[] { 10, 20, 30, 40 }, lastSeries(), 0.0);
+    assertArrayEquals(new double[] { 10, 20, 25, 30, 40 }, lastSeries(), 0.0);
   }
 
   @Test
@@ -139,11 +140,11 @@ public class TestGrammarVizModelLoad {
     assertArrayEquals(new double[] { 1, 2 }, lastSeries(), 0.0);
   }
 
-  /** Skipped rows do not count toward the row limit. */
+  /** Skipped rows do not count toward the row limit; missing values do (ruling 37). */
   @Test
-  public void rowLimitCountsNumericRowsOnly() throws Exception {
-    load(file("hdr.txt", "value\n1.0\n2.0\n\n3.0\n4.0\n5.0\n"), "3");
-    assertArrayEquals(new double[] { 1, 2, 3 }, lastSeries(), 0.0);
+  public void rowLimitCountsValuesAndMissingValues() throws Exception {
+    load(file("hdr.txt", "value\n1.0\n2.0\n\n3.0\n4.0\n5.0\n"), "4");
+    assertArrayEquals(new double[] { 1, 2, 2.5, 3 }, lastSeries(), 0.0);
   }
 
   @Test
@@ -190,9 +191,61 @@ public class TestGrammarVizModelLoad {
     assertTrue(modelHasNoData());
   }
 
+  // ruling 37 (2026-12-06): blank lines, nan, NaN and NA are missing values that keep their
+  // position; before, the loader skipped all but NaN, and later points moved up
+
   @Test
-  public void infinityRowsAreStillSkipped() throws Exception {
-    load(file("inf.txt", "1.0\nInfinity\n2.0\n"), "");
+  public void missingValueTokensAreKeptAndImputed() throws Exception {
+    load(file("tokens.txt", "1.0\nnan\nNA\n\n  \nNaN\n7.0\n"), "");
+    assertArrayEquals(new double[] { 1, 2, 3, 4, 5, 6, 7 }, lastSeries(), 0.0);
+    assertTrue(status.toString(), statusContains("replaced 5 NaN values of "));
+  }
+
+  @Test
+  public void otherTextRowsAreStillSkipped() throws Exception {
+    load(file("text.txt", "1.0\nN/A\nna\n3.0\n"), "");
+    assertArrayEquals(new double[] { 1, 3 }, lastSeries(), 0.0);
+    assertTrue(status.toString(), statusContains("skipped 2 rows of "));
+  }
+
+  // ruling 24 (2026-12-05): an infinite value fails the load; before, Infinity, inf and -inf
+  // rows were skipped and 1e400 loaded as Infinity
+
+  @Test
+  public void infiniteValuesFailTheLoad() throws Exception {
+    String[][] cases = { { "Infinity", "Inf" }, { "-Infinity", "-Inf" }, { "inf", "Inf" },
+        { "-inf", "-Inf" }, { "Inf", "Inf" }, { "1e400", "Inf" }, { "-1e400", "-Inf" } };
+    for (int k = 0; k < cases.length; k++) {
+      String token = cases[k][0];
+      // a good file first, so that a stale series would show
+      load(file("good" + k + ".txt", "1.0\n2.0\n3.0\n"), "");
+      assertArrayEquals(new double[] { 1, 2, 3 }, lastSeries(), 0.0);
+      series.clear();
+      status.clear();
+      String path = file("inf" + k + ".txt", "1.0\nNA\n" + token + "\n2.0\n");
+      load(path, "");
+      assertNull(token, lastSeries());
+      assertTrue(token + ": " + status, statusContains("unable to load data - " + path
+          + ": series must be finite, got " + cases[k][1] + " at index 2"));
+      assertTrue(token, modelHasNoData());
+    }
+  }
+
+  @Test
+  public void aFilledValueThatOverflowsFailsTheLoad() throws Exception {
+    // ruling 49: before, the gap was filled with -Infinity and the series loaded
+    loadGoodFileThenReset();
+    String path = file("overflow.txt", "1.0\n1.7e308\nNaN\n-1.7e308\n2.0\n");
+    load(path, "");
+    assertNull(lastSeries());
+    assertTrue(status.toString(), statusContains("unable to load data - " + path
+        + ": series must be finite, got -Inf at index 2"));
+    assertTrue(modelHasNoData());
+  }
+
+  @Test
+  public void anInfiniteValueAfterTheRowLimitIsNotRead() throws Exception {
+    load(file("inf-limit.txt", "1.0\n2.0\nInfinity\n"), "2");
     assertArrayEquals(new double[] { 1, 2 }, lastSeries(), 0.0);
   }
 }

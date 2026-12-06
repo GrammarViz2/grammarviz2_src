@@ -105,12 +105,17 @@ $ java -Xmx4g -jar target/grammarviz2-<version>-jar-with-dependencies.jar
 
 ## Command line interface
 
-Two command line tools ship in the same jar; run either without arguments to print its
-options.
+Three command line tools ship in the same jar; run any of them without arguments to print its
+options. Each reads the series from the first whitespace-separated column of a text file. A
+blank line, `nan`, `NaN` or `NA` is a missing value: it keeps its position and is filled by
+linear interpolation. An infinite value (`inf`, `Infinity`, or a number such as `1e400` that
+overflows) stops the run with an `Error:` line, as does any other error; a row whose first
+column is other text, such as a header, is skipped.
 
 `net.seninp.grammarviz.GrammarVizAnomaly` finds discords with brute force, HOT-SAX, RRA, RRA
 on a pruned grammar, or RRA with sampled SAX parameters
-(`-alg BRUTEFORCE | HOTSAX | RRA | RRAPRUNED | RRASAMPLED`).
+(`-alg BRUTEFORCE | HOTSAX | RRA | RRAPRUNED | RRASAMPLED | EXPERIMENT`; EXPERIMENT logs
+every point of the `-b` grid and runs RRAPRUNED with four of them).
 Select the grammar inference algorithm with `-g SEQUITUR` (the default) or `-g REPAIR`. On
 the bundled ECG 0606 series, RRA finds the known anomaly at position 430:
 
@@ -175,6 +180,11 @@ Rule R7 captures the 14 normal heartbeats. The project site has step-by-step tut
 [anomaly discovery](https://grammarviz2.github.io/grammarviz2_site/anomaly/experience-a2/)
 and [motif discovery](https://grammarviz2.github.io/grammarviz2_site/motif/experience-m2/)
 from the command line.
+
+`net.seninp.tinker.SamplerAnomaly` runs RRA with one set of parameters (`-d` input, `-o`
+output, `-w`, `-p`, `-a`, `-n`, `--algorithm SEQUITUR | REPAIR`, RePair by default) and writes
+one line per point of the series: the number of the discord that covers it, counted from 1,
+or 0.
 
 ## Cross-implementation alignment
 

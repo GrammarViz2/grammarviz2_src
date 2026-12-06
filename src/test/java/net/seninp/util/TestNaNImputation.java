@@ -51,13 +51,29 @@ public class TestNaNImputation {
   }
 
   @Test
-  public void infinitiesAreKept() {
+  public void infinitiesAreRejected() {
+    // ruling 32; before, they were kept and a NaN next to one copied it
     double inf = Double.POSITIVE_INFINITY;
-    assertArrayEquals(new double[] { inf, 1.0, 2.0, 3.0, -inf },
-        NaNImputation.interpolateNaN(new double[] { inf, 1.0, NAN, 3.0, -inf }), 0.0);
-    // leading and trailing runs copy an infinite neighbour
-    assertArrayEquals(new double[] { -inf, -inf, 1.0 },
-        NaNImputation.interpolateNaN(new double[] { NAN, -inf, 1.0 }), 0.0);
+    IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        () -> NaNImputation.interpolateNaN(new double[] { 2.0, 1.0, NAN, 3.0, -inf }));
+    assertEquals("series must be finite, got -Inf at index 4", e.getMessage());
+    e = assertThrows(IllegalArgumentException.class,
+        () -> NaNImputation.interpolateNaN(new double[] { NAN, inf, 1.0 }));
+    assertEquals("series must be finite, got Inf at index 1", e.getMessage());
+  }
+
+  @Test
+  public void aFilledValueThatOverflowsIsRejected() {
+    // ruling 49: 1.7e308 - -1.7e308 overflows; before, the gap was filled with -Infinity
+    IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+        () -> NaNImputation.interpolateNaN(new double[] { 1.7e308, NAN, -1.7e308 }));
+    assertEquals("series must be finite, got -Inf at index 1", e.getMessage());
+    e = assertThrows(IllegalArgumentException.class,
+        () -> NaNImputation.interpolateNaN(new double[] { 5.0, -1.7e308, NAN, NAN, 1.7e308 }));
+    assertEquals("series must be finite, got Inf at index 2", e.getMessage());
+    // large finite neighbours that do not overflow keep their bits
+    assertArrayEquals(new double[] { 1.7e308, 1.7e308, 1.7e308 },
+        NaNImputation.interpolateNaN(new double[] { 1.7e308, NAN, 1.7e308 }), 0.0);
   }
 
   @Test

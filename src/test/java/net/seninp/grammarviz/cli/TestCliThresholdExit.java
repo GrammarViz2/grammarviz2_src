@@ -78,7 +78,8 @@ public class TestCliThresholdExit {
   }
 
   private static void assertMessageOnly(Result r, String message) {
-    assertEquals(String.join("\n", r.stderr), Arrays.asList(message), r.stderr);
+    // rulings 39 and 76: every error is one line that starts with Error:
+    assertEquals(String.join("\n", r.stderr), Arrays.asList("Error: " + message), r.stderr);
   }
 
   @Test(timeout = 120000)

@@ -6,17 +6,22 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Random;
 
 import org.junit.Test;
 
 import net.seninp.gi.logic.RuleInterval;
+import net.seninp.jmotif.sax.discord.DiscordRecord;
 import net.seninp.jmotif.sax.discord.DiscordRecords;
 
 /**
  * Flat spans (audit GV-26). The one-pass standard deviation went negative under the square root on
  * a constant span whose value is not exactly representable, such as 30.4, so the span's z-norm and
  * every distance to it were NaN, and RRA could neither report the span nor use it as a neighbour.
+ * Ruling 86 (2026-12-06): a span whose deviation is below the threshold counts as zeros and the
+ * other span is z-normalized, as in saxpy, jmotif-R and jmotif-sax; up to #97 both were compared
+ * raw.
  */
 public class TestRRAFlatSpan {
 
@@ -77,7 +82,34 @@ public class TestRRAFlatSpan {
     assertEquals(1, discords.getSize());
     assertEquals(500, discords.get(0).getPosition());
     assertEquals(period, discords.get(0).getLength());
-    // the flat span is compared raw: sqrt(sum of sin^2 over one period) / period
-    assertEquals(Math.sqrt(period / 2.0) / period, discords.get(0).getNNDistance(), 1e-9);
+    // the plateau counts as zeros and a period z-normalizes to sum(z^2) = period:
+    // sqrt(period) / period (compared raw, it was sqrt(period / 2) / period)
+    assertEquals(Math.sqrt(period) / period, discords.get(0).getNNDistance(), 1e-12);
+  }
+
+  @Test
+  public void aFlatSpanComparesAsZerosAgainstTheZnormalizedOther() throws Exception {
+    // [0, 50) is a constant 7; [100, 150) alternates 1 and 3 (mean 2, SD exactly 1), so it
+    // z-normalizes to -1 and +1 exactly and the distance is sqrt(50) / 50 to the bit
+    double[] series = new double[200];
+    Random r = new Random(3);
+    for (int i = 0; i < series.length; i++) {
+      series[i] = r.nextGaussian();
+    }
+    for (int k = 0; k < 50; k++) {
+      series[k] = 7.0;
+      series[100 + k] = (k % 2 == 0) ? 1 : 3;
+    }
+    ArrayList<RuleInterval> intervals = new ArrayList<RuleInterval>();
+    intervals.add(new RuleInterval(1, 0, 50, 2));
+    intervals.add(new RuleInterval(1, 100, 150, 2));
+    // only the flat span is a candidate; the other one is its only neighbour
+    HashSet<Integer> registry = new HashSet<Integer>();
+    registry.add(100);
+    DiscordRecord d = RRAImplementation.findBestDiscordForIntervals(series, intervals, registry,
+        THRESHOLD, new Random(0));
+    assertEquals(0, d.getPosition());
+    // compared raw, as up to #97: sqrt(25 * 36 + 25 * 16) / 50 = 0.7211
+    assertEquals(Math.sqrt(50.0) / 50, d.getNNDistance(), 0.0);
   }
 }

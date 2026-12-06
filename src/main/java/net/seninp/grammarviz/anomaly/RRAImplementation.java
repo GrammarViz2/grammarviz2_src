@@ -528,8 +528,10 @@ public class RRAImplementation {
 
   /**
    * Computes the normalized distance between two rule intervals, which may differ in length: the
-   * longer span is PAA-reduced to the shorter length, both are z-normalized (or compared raw when
-   * either is nearly flat), and the Euclidean distance is divided by the compared length.
+   * longer span is PAA-reduced to the shorter length, both are z-normalized, and the Euclidean
+   * distance is divided by the compared length. A span whose standard deviation is below the
+   * threshold, or not a number, counts as zeros (ruling 86 of 2026-12-06), as in saxpy, jmotif-R
+   * and jmotif-sax.
    *
    * @param spans the span cache of this search (holds the series and the z-norm threshold).
    * @param reference the reference interval.
@@ -550,27 +552,9 @@ public class RRAImplementation {
     // the longer span is PAA-reduced to the shorter length
     int len = Math.min(refLen, candLen);
 
-    Span ref = spans.get(reference.getStart(), reference.getEnd(), len);
-    Span cand = spans.get(candidate.getStart(), candidate.getEnd(), len);
-
-    // z-norm below threshold returns all zeros and makes unrelated segments look identical, so a
-    // nearly flat span is compared raw; the other span's raw values are recomputed (rare)
-    if (ref.z == null || cand.z == null) {
-      double[] a = ref.z == null ? ref.values
-          : spans.values(reference.getStart(), reference.getEnd(), len);
-      double[] b = cand.z == null ? cand.values
-          : spans.values(candidate.getStart(), candidate.getEnd(), len);
-      return euclideanDistance(a, b, len) / len;
-    }
-    return euclideanDistance(ref.z, cand.z, len) / len;
-  }
-
-  /**
-   * A span of the series compared at a given length: its z-normalized values, or, when the
-   * standard deviation is below the threshold, {@code z == null} and the raw values (PAA-reduced
-   * when the length is shorter than the span). Only one of the two arrays is kept.
-   */
-  private record Span(double[] values, double[] z) {
+    double[] ref = spans.get(reference.getStart(), reference.getEnd(), len);
+    double[] cand = spans.get(candidate.getStart(), candidate.getEnd(), len);
+    return euclideanDistance(ref, cand, len) / len;
   }
 
   /** Cache key: span start, span end, and the length it is compared at. */
@@ -592,7 +576,7 @@ public class RRAImplementation {
     private final double threshold;
     private final double budgetBytes;
     private double usedBytes;
-    private final HashMap<SpanKey, Span> spans = new HashMap<SpanKey, Span>();
+    private final HashMap<SpanKey, double[]> spans = new HashMap<SpanKey, double[]>();
 
     SpanCache(double[] series, double threshold, double budgetBytes) {
       this.series = series;
@@ -600,29 +584,20 @@ public class RRAImplementation {
       this.budgetBytes = budgetBytes;
     }
 
-    /** The span's raw values at the compared length (PAA-reduced when shorter). */
-    double[] values(int start, int end, int len) throws Exception {
-      double[] values = Arrays.copyOfRange(series, start, end);
-      if (len < values.length) {
-        values = tp.paa(values, len);
-      }
-      return values;
-    }
-
-    Span get(int start, int end, int len) throws Exception {
+    /**
+     * The span z-normalized at the compared length (PAA-reduced first when shorter); zeros when
+     * its deviation is below the threshold or not a number (a NaN or infinite value in the span).
+     */
+    double[] get(int start, int end, int len) throws Exception {
       SpanKey key = new SpanKey(start, end, len);
-      Span span = spans.get(key);
+      double[] span = spans.get(key);
       if (null == span) {
-        double[] values = values(start, end, len);
-        // a NaN deviation (a NaN or infinite value in the span) counts as flat
-        if (stDev(values, len) >= threshold) {
-          double[] z = new double[len];
-          znormInto(values, len, threshold, z);
-          span = new Span(null, z);
+        double[] values = Arrays.copyOfRange(series, start, end);
+        if (len < values.length) {
+          values = tp.paa(values, len);
         }
-        else {
-          span = new Span(values, null);
-        }
+        span = new double[len];
+        znormInto(values, len, threshold, span);
         double size = 8.0 * len + ENTRY_OVERHEAD;
         if (usedBytes + size <= budgetBytes) {
           spans.put(key, span);

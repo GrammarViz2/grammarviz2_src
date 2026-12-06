@@ -76,7 +76,7 @@ compares the two in more detail.
 
 ## Building
 
-GrammarViz builds with Maven and Java 21. All dependencies, including `jmotif-sax` 2.0.3,
+GrammarViz builds with Maven and Java 21. All dependencies, including `jmotif-sax` 2.1.0,
 `jmotif-gi` 2.1.1, and `net.seninp:hierarchical-clustering` 2.0.0, resolve from Maven
 Central. The `single` profile also builds the self-contained jar:
 

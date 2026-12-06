@@ -8,6 +8,20 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 Master builds as `3.0.8-SNAPSHOT` until the next release, so a local `mvn install` of
 master cannot be mistaken for the released jar.
 
+### RRA results and the jmotif-sax 2.1.0 pin
+- **jmotif-sax 2.0.3 → 2.1.0.** BRUTEFORCE and HOTSAX now stop below the 1e-9 tolerance (a
+  repeating sine gives no discord; 2.0.3 gave 3) and their distances move in the 12th digit
+  from 2.1.0's corrected SD (ecg0606 w100: 5.279080006170648 → 5.2790800061718395, same
+  positions). The same SD change flips a PAA segment sitting at its window's mean across the
+  0 cut in 18 of 306,525 SAX words (seven bundled series, five SAX settings), so RRA changes
+  where those words
+  fall: stdb_308 w60 p4 a4 EXACT keeps its Sequitur discords under rule numbers one lower, and
+  its RePair top discord at 3613 moves from 0.13288107499909857 to 0.13539318015067647, with
+  ranks 4 to 9 replaced. The README's RRA example and every ecg0606 RRA run are unchanged.
+  The new cut tables move no word in these runs; GrammarViz already imputed NaN with the same
+  expression, and it does not use EMMA. No GrammarViz test expectation moved.
+  `TestJmotifSaxPin`.
+
 ### Added
 - **The Options dialog's grammar file, anomalies file and charts folder take effect (ruling 13
   of 2026-12-05).** The three settings have been in the dialog since the GUI's user session was

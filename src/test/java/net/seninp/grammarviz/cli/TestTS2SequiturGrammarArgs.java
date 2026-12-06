@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import org.junit.Assume;
 import org.junit.Test;
 import com.beust.jcommander.ParameterException;
+import net.seninp.gi.logic.GrammarRules;
 
 /**
  * The converter must stop after printing its usage text. Before 3.0.7 it went on to read a null
@@ -71,6 +72,21 @@ public class TestTS2SequiturGrammarArgs {
     finally {
       file.toFile().setWritable(true);
       Files.delete(file);
+      Files.delete(dir);
+    }
+  }
+
+  @Test
+  public void testAFailedWriteIsAnError() throws IOException {
+    // GV2-P1-07: before, RulesWriter logged the error and the converter exited 0
+    Path dir = Files.createTempDirectory("ts2grammar-write");
+    try {
+      IOException e = assertThrows(IOException.class,
+          () -> new RulesWriter(dir.toString()).write(new GrammarRules()));
+      assertTrue(e.getMessage(), e.getMessage().startsWith("cannot write output file " + dir
+          + ": "));
+    }
+    finally {
       Files.delete(dir);
     }
   }

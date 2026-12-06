@@ -190,6 +190,12 @@ public class TestCliErrorLines {
       String out = String.join("\n", r.stdout);
       assertTrue(out, out.contains("Skipping the row 0 with value \"value\""));
       assertTrue(out, out.contains("Skipping the row 100 with value \"N/A\""));
+      // at INFO, the fat jar's level; the test JVM also prints DEBUG lines
+      for (String line : r.stdout) {
+        if (line.contains("Skipping the row")) {
+          assertTrue(line, line.contains(" INFO "));
+        }
+      }
     }
     assertEquals(800, Files.readAllLines(dir.resolve("s.txt")).size());
   }

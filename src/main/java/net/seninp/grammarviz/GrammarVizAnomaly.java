@@ -683,7 +683,7 @@ public class GrammarVizAnomaly {
 
     // run RRA with this intervals set
     DiscordRecords discords = RRAImplementation.series2RRAAnomalies(ts, discordsToReport, intervals,
-        normalizationThreshold, new Random(), GrammarVizAnomalyParameters.SPAN_CACHE_MB);
+        normalizationThreshold, new Random(0), GrammarVizAnomalyParameters.SPAN_CACHE_MB);
     long end = System.currentTimeMillis();
 
     System.out.println(discords.toString() + CR + "Discords found in "
@@ -823,7 +823,7 @@ public class GrammarVizAnomaly {
 
     // run RRA with this intervals set
     DiscordRecords discords = RRAImplementation.series2RRAAnomalies(ts, discordsToReport, intervals,
-        normalizationThreshold, new Random(), GrammarVizAnomalyParameters.SPAN_CACHE_MB);
+        normalizationThreshold, new Random(0), GrammarVizAnomalyParameters.SPAN_CACHE_MB);
     long end = System.currentTimeMillis();
 
     System.out.println(discords.toString() + CR + discords.getSize() + " discords found in "

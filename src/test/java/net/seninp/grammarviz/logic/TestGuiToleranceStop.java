@@ -11,8 +11,8 @@ import net.seninp.jmotif.sax.discord.DiscordRecords;
 
 /**
  * The GUI log pane prints the sentence RRA logs when the discord tolerance stops the search
- * (GV2-P1-15, ruling 82). The RRA result does not record the stop yet; this test stands in a
- * result that does.
+ * (GV2-P1-15, ruling 82). This test stands in a result that records the stop;
+ * TestGuiFinderToleranceStop runs RRA's own result through run().
  */
 public class TestGuiToleranceStop {
 

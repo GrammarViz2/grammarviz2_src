@@ -56,6 +56,46 @@ master cannot be mistaken for the released jar.
   RePair, as before, so default output is unchanged), and the parameters are printed.
 - **README:** three CLIs, not two; the `-alg` list includes EXPERIMENT (GV2-P1-16).
 
+### RRA results and the jmotif-sax 2.1.0 pin
+- **jmotif-sax 2.0.3 → 2.1.0.** BRUTEFORCE and HOTSAX now stop below the 1e-9 tolerance (a
+  repeating sine gives no discord; 2.0.3 gave as many as asked, at about 1e-14) and their
+  distances move in the 12th digit from 2.1.0's corrected SD (ecg0606 w100:
+  5.279080006170648 → 5.2790800061718395, same positions). The same SD change flips a PAA
+  segment sitting at its window's mean across the 0 cut in 17 of 306,525 SAX words (seven
+  bundled series, five SAX settings), so RRA changes where those words fall. On stdb_308 w60
+  p4 a4 EXACT, Sequitur keeps its discords, with 7 of the 10 rule numbers one lower; RePair's
+  top discord at 3613 moves from 0.13288107499909857 to 0.13539318015067647, 2789 and 3117
+  leave and 2705 and 2774 enter. The pin also moves discords on asys40 w80 p3 a3 EXACT (both
+  algorithms; RePair's 5505 rises from 0.09328825051753802 to 0.09329656207207433) and on
+  300_signal1 RePair w150 p6 a4 NONE (442 and 5219 replace 2102 and 444). The README's RRA
+  example and every ecg0606 RRA run are unchanged.
+  The new cut tables move no word in these runs; GrammarViz already imputed NaN with the same
+  expression, and it does not use EMMA. No GrammarViz test expectation moved.
+  `TestJmotifSaxPin`.
+- **RRA neighbours are the intervals outside the exclusion zone (ruling 28).** The random phase
+  skipped every interval that shared a start with a compared same-rule occurrence, so it could
+  miss the nearest neighbour. **Results change:** NN distances go down where that happened,
+  and the ranks with them; the README example is unchanged. `TestRRAExclusionZone`.
+- **RRA reports a grammar-rule interval only when an interval of its length starts outside its
+  exclusion zone (rulings 36 and 47).** Without one, its distance came from resampling a longer
+  or shorter interval. Uncovered gaps are reported as before. With ruling 28, 7 of 15 ecg0606
+  runs change, none in its top discord (the PR lists them); the overlapping pair of GV2-P1-11
+  on ecg0606 Sequitur w120 is gone. jmotif-R 1.4.0 and saxpy 2.2.0 do the same.
+  `TestRRAEligibility`.
+- **RRA rejects a discord count below 1 and caps its registry at the series length (GV2-P1-04).**
+  `-n -1` ended in `Illegal initial capacity: -222`, a large `-n` ran out of memory, and
+  `Integer.MAX_VALUE` overflowed. `series2RRAAnomalies` now throws `IllegalArgumentException:
+  number of discords must be > 0, got -1`. `TestRRADiscordCount`.
+- **The CLI's RRA shuffle is seeded (GV2-P1-12),** so `RRA` and `RRAPRUNED` print the same
+  distance-call counts on every run; the README example shows them. Discords never depended on
+  the shuffle. `TestRRAGolden` pins the README example and an RRAPRUNED run through the CLI,
+  and two RePair runs, one with a tie between bit-equal distances (GV2-P1-10).
+  `TestRRAFlatThreshold` pins that a span whose SD equals the threshold is not flat.
+- **The GUI's log pane prints RRA's tolerance-stop sentence (ruling 82).** `series2RRAAnomalies`
+  still declares `DiscordRecords` but returns the new subclass `RRADiscordRecords`, which
+  implements `ToleranceStopReport`: `getToleranceStopMessage()` holds the sentence RRA logs when
+  the 1e-9 tolerance stops the search, or `null`. `TestGuiFinderToleranceStop`.
+
 ### Added
 - **The Options dialog's grammar file, anomalies file and charts folder take effect (ruling 13
   of 2026-12-05).** The three settings have been in the dialog since the GUI's user session was

@@ -5,7 +5,7 @@ import net.seninp.jmotif.sax.discord.DiscordRecords;
 /**
  * The discords of one RRA search, with the reason the search stopped early, if it did.
  */
-public class RRADiscordRecords extends DiscordRecords {
+public class RRADiscordRecords extends DiscordRecords implements ToleranceStopReport {
 
   private String toleranceStopMessage;
 
@@ -16,6 +16,7 @@ public class RRADiscordRecords extends DiscordRecords {
    *
    * @return the sentence, or {@code null} when the tolerance did not stop the search.
    */
+  @Override
   public String getToleranceStopMessage() {
     return toleranceStopMessage;
   }

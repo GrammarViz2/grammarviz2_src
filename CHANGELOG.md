@@ -38,10 +38,11 @@ master cannot be mistaken for the released jar.
 - **The CLI's RRA shuffle is seeded (GV2-P1-12),** so `RRA` and `RRAPRUNED` print the same
   distance-call counts on every run; the README example shows them. Discords never depended on
   the shuffle. `TestRRAGolden` pins the README example and one RePair run (GV2-P1-10).
-- **`series2RRAAnomalies` returns `RRADiscordRecords` (ruling 82).** Its
-  `getToleranceStopMessage()` holds the sentence RRA logs when the 1e-9 tolerance stops the
-  search, or `null`, for the GUI's log pane. Callers that assign the result to `DiscordRecords`
-  compile unchanged; code compiled against 3.0.x must be recompiled.
+- **`series2RRAAnomalies` returns `RRADiscordRecords` (ruling 82).** It implements
+  `ToleranceStopReport`: `getToleranceStopMessage()` holds the sentence RRA logs when the 1e-9
+  tolerance stops the search, or `null`, so the GUI's log pane now prints it for a real search.
+  Callers that assign the result to `DiscordRecords` compile unchanged; code compiled against
+  3.0.x must be recompiled. `TestGuiFinderToleranceStop`.
 
 ### Added
 - **The Options dialog's grammar file, anomalies file and charts folder take effect (ruling 13

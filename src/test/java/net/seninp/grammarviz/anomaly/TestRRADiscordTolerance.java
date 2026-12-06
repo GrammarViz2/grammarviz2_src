@@ -80,7 +80,7 @@ public class TestRRADiscordTolerance {
   }
 
   private static RRADiscordRecords rra(double[] series, int count) throws Exception {
-    return RRAImplementation.series2RRAAnomalies(series, count, periods(), 0.01, new Random(0),
+    return (RRADiscordRecords) RRAImplementation.series2RRAAnomalies(series, count, periods(), 0.01, new Random(0),
         RRAImplementation.DEFAULT_SPAN_CACHE_MB);
   }
 

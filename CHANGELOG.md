@@ -10,14 +10,17 @@ master cannot be mistaken for the released jar.
 
 ### RRA results and the jmotif-sax 2.1.0 pin
 - **jmotif-sax 2.0.3 → 2.1.0.** BRUTEFORCE and HOTSAX now stop below the 1e-9 tolerance (a
-  repeating sine gives no discord; 2.0.3 gave 3) and their distances move in the 12th digit
-  from 2.1.0's corrected SD (ecg0606 w100: 5.279080006170648 → 5.2790800061718395, same
-  positions). The same SD change flips a PAA segment sitting at its window's mean across the
-  0 cut in 18 of 306,525 SAX words (seven bundled series, five SAX settings), so RRA changes
-  where those words
-  fall: stdb_308 w60 p4 a4 EXACT keeps its Sequitur discords under rule numbers one lower, and
-  its RePair top discord at 3613 moves from 0.13288107499909857 to 0.13539318015067647, with
-  ranks 4 to 9 replaced. The README's RRA example and every ecg0606 RRA run are unchanged.
+  repeating sine gives no discord; 2.0.3 gave as many as asked, at about 1e-14) and their
+  distances move in the 12th digit from 2.1.0's corrected SD (ecg0606 w100:
+  5.279080006170648 → 5.2790800061718395, same positions). The same SD change flips a PAA
+  segment sitting at its window's mean across the 0 cut in 17 of 306,525 SAX words (seven
+  bundled series, five SAX settings), so RRA changes where those words fall. On stdb_308 w60
+  p4 a4 EXACT, Sequitur keeps its discords, with 7 of the 10 rule numbers one lower; RePair's
+  top discord at 3613 moves from 0.13288107499909857 to 0.13539318015067647, 2789 and 3117
+  leave and 2705 and 2774 enter. The pin also moves discords on asys40 w80 p3 a3 EXACT (both
+  algorithms; RePair's 5505 rises from 0.09328825051753802 to 0.09329656207207433) and on
+  300_signal1 RePair w150 p6 a4 NONE (442 and 5219 replace 2102 and 444). The README's RRA
+  example and every ecg0606 RRA run are unchanged.
   The new cut tables move no word in these runs; GrammarViz already imputed NaN with the same
   expression, and it does not use EMMA. No GrammarViz test expectation moved.
   `TestJmotifSaxPin`.
@@ -37,12 +40,13 @@ master cannot be mistaken for the released jar.
   number of discords must be > 0, got -1`. `TestRRADiscordCount`.
 - **The CLI's RRA shuffle is seeded (GV2-P1-12),** so `RRA` and `RRAPRUNED` print the same
   distance-call counts on every run; the README example shows them. Discords never depended on
-  the shuffle. `TestRRAGolden` pins the README example and one RePair run (GV2-P1-10).
-- **`series2RRAAnomalies` returns `RRADiscordRecords` (ruling 82).** It implements
-  `ToleranceStopReport`: `getToleranceStopMessage()` holds the sentence RRA logs when the 1e-9
-  tolerance stops the search, or `null`, so the GUI's log pane now prints it for a real search.
-  Callers that assign the result to `DiscordRecords` compile unchanged; code compiled against
-  3.0.x must be recompiled. `TestGuiFinderToleranceStop`.
+  the shuffle. `TestRRAGolden` pins the README example and an RRAPRUNED run through the CLI,
+  and two RePair runs, one with a tie between bit-equal distances (GV2-P1-10).
+  `TestRRAFlatThreshold` pins that a span whose SD equals the threshold is not flat.
+- **The GUI's log pane prints RRA's tolerance-stop sentence (ruling 82).** `series2RRAAnomalies`
+  still declares `DiscordRecords` but returns the new subclass `RRADiscordRecords`, which
+  implements `ToleranceStopReport`: `getToleranceStopMessage()` holds the sentence RRA logs when
+  the 1e-9 tolerance stops the search, or `null`. `TestGuiFinderToleranceStop`.
 
 ### Added
 - **The Options dialog's grammar file, anomalies file and charts folder take effect (ruling 13

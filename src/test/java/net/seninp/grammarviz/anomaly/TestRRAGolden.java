@@ -19,8 +19,10 @@ import net.seninp.jmotif.sax.discord.DiscordRecord;
 import net.seninp.jmotif.sax.discord.DiscordRecords;
 
 /**
- * GV2-P1-10: RRA's output, pinned exactly. The README's RRA example runs the CLI, whose shuffle is
- * seeded (GV2-P1-12), so the distance-call counts are pinned too. A change that moves these values
+ * GV2-P1-10: RRA's output, pinned exactly. The README's RRA example and an RRAPRUNED run go
+ * through the CLI, whose shuffle is seeded (GV2-P1-12), so the distance-call counts are pinned
+ * too. RePair w100 p4 a4 NONE has two discords with bit-equal distances (160 and 1781), so it
+ * pins the tie rule: the first in the visit order wins. A change that moves these values
  * on purpose, such as a jmotif-sax or jmotif-gi pin bump, updates them and says why in the
  * CHANGELOG.
  */
@@ -41,13 +43,36 @@ public class TestRRAGolden {
       "discord #4 \"pos,calls,len,rule 1498 24041 101 184\", at 1498 distance to closest neighbor:"
           + " 0.021162714061274852");
 
+  /** RRAPRUNED with the README's parameters, Sequitur, 5 discords. */
+  private static final List<String> PRUNED = Arrays.asList(
+      "discord #0 \"pos,calls,len,rule 0 173 105 255\", at 0 distance to closest neighbor:"
+          + " 0.04544246531753233",
+      "discord #1 \"pos,calls,len,rule 379 464 102 63\", at 379 distance to closest neighbor:"
+          + " 0.040467202902236696",
+      "discord #2 \"pos,calls,len,rule 2049 505 101 229\", at 2049 distance to closest neighbor:"
+          + " 0.017677187276701534",
+      "discord #3 \"pos,calls,len,rule 1167 373 101 229\", at 1167 distance to closest neighbor:"
+          + " 0.013225347270312436",
+      "discord #4 \"pos,calls,len,rule 2192 332 101 229\", at 2192 distance to closest neighbor:"
+          + " 0.012148379933732547");
+
   @Test(timeout = 120000)
   public void theReadmeExample() throws Exception {
+    assertEquals(README, cli("RRA"));
+  }
+
+  @Test(timeout = 120000)
+  public void rraPrunedWithTheReadmeParameters() throws Exception {
+    assertEquals(PRUNED, cli("RRAPRUNED"));
+  }
+
+  /** The discord lines of GrammarVizAnomaly -alg ALG -w 100 -p 5 -a 5 --strategy NONE. */
+  private static List<String> cli(String algorithm) throws Exception {
     String java = System.getProperty("java.home") + File.separator + "bin" + File.separator
         + "java";
     List<String> cmd = Arrays.asList(java, "-cp", System.getProperty("java.class.path"),
-        GrammarVizAnomaly.class.getName(), "-alg", "RRA", "-i", ECG, "-w", "100", "-p", "5", "-a",
-        "5", "--strategy", "NONE");
+        GrammarVizAnomaly.class.getName(), "-alg", algorithm, "-i", ECG, "-w", "100", "-p", "5",
+        "-a", "5", "--strategy", "NONE");
     File out = File.createTempFile("rra-golden", ".out");
     try {
       ProcessBuilder pb = new ProcessBuilder(cmd).redirectOutput(out)
@@ -65,7 +90,7 @@ public class TestRRAGolden {
           got.add(line.substring(0, line.indexOf(", info string")));
         }
       }
-      assertEquals(README, got);
+      return got;
     }
     finally {
       Files.deleteIfExists(out.toPath());
@@ -73,12 +98,27 @@ public class TestRRAGolden {
   }
 
   @Test
-  public void repairOnEcg0606() throws Exception {
+  public void repairWithTiesOnEcg0606() throws Exception {
+    // position, length, rule, distance; #4 and #5 tie
+    assertDiscords(repair(NumerosityReductionStrategy.NONE), new Object[][] {
+        { 431, 101, 103, 0.052737154374302236 }, { 318, 101, 31, 0.03580604109500246 },
+        { 18, 101, 21, 0.025530495786629904 }, { 1197, 101, 9, 0.023365582097876616 },
+        { 160, 113, 167, 0.020519238599730056 }, { 1781, 113, 167, 0.020519238599730056 },
+        { 2077, 101, 22, 0.018310242917070247 }, { 905, 103, 59, 0.017619618033361897 },
+        { 1052, 101, 31, 0.016745973956589617 }, { 617, 101, 22, 0.015828644634250093 } });
+  }
+
+  /** RePair w100 p4 a4 on ecg0606, 10 discords. */
+  private static DiscordRecords repair(NumerosityReductionStrategy nr) throws Exception {
     double[] series = RRATestSupport.loadSeries(ECG, 0);
-    DiscordRecords d = RRATestSupport.runRRA(series,
-        RRATestSupport.inferGrammar(GIAlgorithm.REPAIR, series, 100, 4, 4,
-            NumerosityReductionStrategy.EXACT, 0.01),
-        4, 10, 0.01);
+    return RRATestSupport.runRRA(series,
+        RRATestSupport.inferGrammar(GIAlgorithm.REPAIR, series, 100, 4, 4, nr, 0.01), 4, 10,
+        0.01);
+  }
+
+  @Test
+  public void repairOnEcg0606() throws Exception {
+    DiscordRecords d = repair(NumerosityReductionStrategy.EXACT);
     // position, length, rule, distance
     Object[][] expected = { { 381, 113, 59, 0.09290473408690869 },
         { 656, 103, 3, 0.040323237239782844 }, { 14, 104, 63, 0.03568341568598034 },
@@ -86,6 +126,10 @@ public class TestRRAGolden {
         { 1758, 133, 47, 0.03081117477463239 }, { 2047, 124, 46, 0.01957465664735825 },
         { 1922, 113, 42, 0.01957408472806408 }, { 1040, 101, 63, 0.017434938249122737 },
         { 137, 118, 23, 0.014455028983064387 } };
+    assertDiscords(d, expected);
+  }
+
+  private static void assertDiscords(DiscordRecords d, Object[][] expected) {
     assertEquals(d.toString(), expected.length, d.getSize());
     for (int i = 0; i < expected.length; i++) {
       DiscordRecord r = d.get(i);

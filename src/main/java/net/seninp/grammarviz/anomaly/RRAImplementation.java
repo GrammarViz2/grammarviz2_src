@@ -14,6 +14,7 @@ import net.seninp.grammarviz.GrammarVizAnomaly;
 import net.seninp.jmotif.sax.SAXProcessor;
 import net.seninp.jmotif.sax.TSProcessor;
 import net.seninp.jmotif.sax.discord.DiscordRecord;
+import net.seninp.jmotif.sax.discord.DiscordRecords;
 import net.seninp.util.NaNImputation;
 
 /**
@@ -61,7 +62,7 @@ public class RRAImplementation {
    * @return Discords.
    * @throws Exception If error occurs.
    */
-  public static RRADiscordRecords series2RRAAnomalies(double[] series, int discordCollectionSize,
+  public static DiscordRecords series2RRAAnomalies(double[] series, int discordCollectionSize,
       ArrayList<RuleInterval> intervals, double zNormThreshold) throws Exception {
     // Historical behavior: an unseeded RNG drives the phase-2 visit-order shuffle, so the
     // search trajectory (and its distance-call count) varies run-to-run. The reported discords
@@ -84,7 +85,7 @@ public class RRAImplementation {
    * @return the discords collection.
    * @throws Exception if error occurs.
    */
-  public static RRADiscordRecords series2RRAAnomalies(double[] series, int discordCollectionSize,
+  public static DiscordRecords series2RRAAnomalies(double[] series, int discordCollectionSize,
       ArrayList<RuleInterval> intervals, double zNormThreshold, Random rnd) throws Exception {
     return series2RRAAnomalies(series, discordCollectionSize, intervals, zNormThreshold, rnd,
         DEFAULT_SPAN_CACHE_MB);
@@ -114,13 +115,14 @@ public class RRAImplementation {
    * @param zNormThreshold the z-normalization threshold.
    * @param rnd the random source for the visit-order shuffle.
    * @param spanCacheMb the span-cache budget in MiB ({@code >= 0}).
-   * @return the discords collection; {@link RRADiscordRecords#getToleranceStopMessage()} gives
-   *     the log sentence when the tolerance stopped the search.
+   * @return the discords collection, an {@link RRADiscordRecords}, whose
+   *     {@link RRADiscordRecords#getToleranceStopMessage()} gives the log sentence when the
+   *     tolerance stopped the search.
    * @throws IllegalArgumentException if the discord count is below 1, the budget is negative or
    *     NaN, or every value of the series is NaN.
    * @throws Exception if error occurs.
    */
-  public static RRADiscordRecords series2RRAAnomalies(double[] series, int discordCollectionSize,
+  public static DiscordRecords series2RRAAnomalies(double[] series, int discordCollectionSize,
       ArrayList<RuleInterval> intervals, double zNormThreshold, Random rnd, double spanCacheMb)
       throws Exception {
 

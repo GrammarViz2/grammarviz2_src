@@ -94,21 +94,27 @@ public class TS2SequiturGrammar {
    * Parses the command line.
    *
    * @param args the command-line arguments.
-   * @return true to run the conversion; false when only the usage text was printed (no
-   *     arguments, or --help).
+   * @return true to run the conversion; false when only the usage text was printed (--help).
    * @throws ParameterException if an argument is bad, unknown or missing, or the PAA size
-   *     exceeds the window size.
+   *     exceeds the window size; with no arguments, the message ends with the usage text.
    */
   static boolean parseArgs(String[] args) {
     TS2GrammarParameters params = new TS2GrammarParameters();
     // an argument that starts with @ is taken literally, not as a file of arguments
     JCommander jct = JCommander.newBuilder().addObject(params).expandAtSign(false).build();
 
-    if (0 == args.length) {
-      jct.usage();
-      return false;
+    try {
+      jct.parse(args);
     }
-    jct.parse(args);
+    catch (ParameterException e) {
+      if (0 == args.length) {
+        // no arguments: -d and -o are missing, and the usage follows the Error: line (ruling 84)
+        StringBuilder usage = new StringBuilder();
+        jct.getUsageFormatter().usage(usage);
+        throw new ParameterException(e.getMessage() + NEWLINE + usage);
+      }
+      throw e;
+    }
     if (params.help) {
       jct.usage();
       return false;

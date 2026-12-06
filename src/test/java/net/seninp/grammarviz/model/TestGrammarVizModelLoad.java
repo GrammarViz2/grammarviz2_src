@@ -232,6 +232,18 @@ public class TestGrammarVizModelLoad {
   }
 
   @Test
+  public void aFilledValueThatOverflowsFailsTheLoad() throws Exception {
+    // ruling 49: before, the gap was filled with -Infinity and the series loaded
+    loadGoodFileThenReset();
+    String path = file("overflow.txt", "1.0\n1.7e308\nNaN\n-1.7e308\n2.0\n");
+    load(path, "");
+    assertNull(lastSeries());
+    assertTrue(status.toString(), statusContains("unable to load data - " + path
+        + ": series must be finite, got -Inf at index 2"));
+    assertTrue(modelHasNoData());
+  }
+
+  @Test
   public void anInfiniteValueAfterTheRowLimitIsNotRead() throws Exception {
     load(file("inf-limit.txt", "1.0\n2.0\nInfinity\n"), "2");
     assertArrayEquals(new double[] { 1, 2 }, lastSeries(), 0.0);

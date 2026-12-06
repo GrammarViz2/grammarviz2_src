@@ -20,8 +20,12 @@ import net.seninp.gi.logic.GrammarRules;
 public class TestTS2SequiturGrammarArgs {
 
   @Test
-  public void testNoArgumentsOnlyPrintsUsage() {
-    assertFalse(TS2SequiturGrammar.parseArgs(new String[0]));
+  public void testNoArgumentsIsAMissingOptionWithTheUsage() {
+    // ruling 84: before, the usage was printed and the converter exited 0
+    ParameterException e = assertThrows(ParameterException.class,
+        () -> TS2SequiturGrammar.parseArgs(new String[0]));
+    assertTrue(e.getMessage(), e.getMessage().startsWith("The following options are required: "));
+    assertTrue(e.getMessage(), e.getMessage().contains(System.lineSeparator() + "Usage: "));
   }
 
   @Test

@@ -223,6 +223,93 @@ public class TestCliErrorLines {
     }
   }
 
+  // ruling 49: a filled value that overflows is rejected; before, the gap was filled with
+  // -Infinity and the CLIs exited 0 (RRA: 419, 0, 1861, the signature of an infinite value)
+
+  @Test(timeout = 300000)
+  public void aFilledValueThatOverflowsIsRejected() throws Exception {
+    Path dir = Files.createTempDirectory("cli-errors");
+    List<String> lines = new ArrayList<>(
+        Files.readAllLines(Paths.get(DATA), StandardCharsets.UTF_8).subList(0, 800));
+    lines.set(399, "1.7e308");
+    lines.set(400, "NaN");
+    lines.set(401, "-1.7e308");
+    Path in = Files.write(dir.resolve("in.csv"), lines, StandardCharsets.UTF_8);
+    String message = "series must be finite, got -Inf at index 400";
+    assertError(GrammarVizAnomaly.class, message, run(GrammarVizAnomaly.class, "-i",
+        in.toString(), "-w", "100", "-n", "1", "-o", dir.resolve("p").toString()));
+    assertError(TS2SequiturGrammar.class, message, run(TS2SequiturGrammar.class, "-d",
+        in.toString(), "-o", dir.resolve("g.txt").toString(), "-w", "100"));
+    assertError(SamplerAnomaly.class, message, run(SamplerAnomaly.class, "-d", in.toString(),
+        "-o", dir.resolve("s.txt").toString(), "-w", "100", "-n", "1"));
+    assertFiles(dir, "in.csv");
+  }
+
+  // ruling 84: no arguments is a missing required option; before, the usage went to stdout and
+  // the CLIs exited 0
+
+  @Test(timeout = 300000)
+  public void noArgumentsIsAMissingOptionAndPrintsTheUsage() throws Exception {
+    Object[][] cases = { { GrammarVizAnomaly.class, new String[] { "[--data | -i]" } },
+        { TS2SequiturGrammar.class, new String[] { "[--data_in | -d]", "[--data_out | -o]" } },
+        { SamplerAnomaly.class, new String[] { "[--data | -d]", "[--out | -o]" } } };
+    for (Object[] c : cases) {
+      Class<?> cls = (Class<?>) c[0];
+      String[] missing = (String[]) c[1];
+      Result r = run(cls);
+      String name = cls.getSimpleName();
+      assertEquals(name, SamplerAnomaly.class.equals(cls) ? 255 : 1, r.exitCode & 0xFF);
+      assertEquals(name, Arrays.asList(), r.stdout);
+      String first = r.stderr.get(0);
+      assertTrue(first, first.startsWith(missing.length == 1
+          ? "Error: The following option is required: "
+          : "Error: The following options are required: "));
+      for (String m : missing) {
+        assertTrue(first, first.contains(m));
+      }
+      // the usage follows, as --help prints it
+      Result help = run(cls, "--help");
+      assertEquals(name, 0, help.exitCode);
+      assertEquals(name, help.stdout, r.stderr.subList(1, r.stderr.size()));
+    }
+  }
+
+  @Test(timeout = 300000)
+  public void aWindowAsLongAsTheSeriesIsAccepted() throws Exception {
+    Path dir = Files.createTempDirectory("cli-errors");
+    Path in = withTokens(dir, "in.csv", 300, "NaN");
+    Result r = run(GrammarVizAnomaly.class, "-i", in.toString(), "-alg", "BRUTEFORCE", "-w",
+        "300", "-n", "1");
+    assertEquals(String.join("\n", r.stderr), 0, r.exitCode);
+    r = run(TS2SequiturGrammar.class, "-d", in.toString(), "-o",
+        dir.resolve("g.txt").toString(), "-w", "300");
+    assertEquals(String.join("\n", r.stderr), 0, r.exitCode);
+    r = run(SamplerAnomaly.class, "-d", in.toString(), "-o", dir.resolve("s.txt").toString(),
+        "-w", "300", "-n", "1");
+    assertEquals(String.join("\n", r.stderr), 0, r.exitCode);
+    assertEquals(300, Files.readAllLines(dir.resolve("s.txt")).size());
+  }
+
+  @Test(timeout = 300000)
+  public void anUnreadableInputIsAnError() throws Exception {
+    Path dir = Files.createTempDirectory("cli-errors");
+    Path in = withTokens(dir, "in.csv", 300, "NaN");
+    try {
+      Assume.assumeTrue(in.toFile().setReadable(false) && !Files.isReadable(in));
+      String message = "cannot read input file " + in + ": permission denied";
+      assertError(GrammarVizAnomaly.class, message,
+          run(GrammarVizAnomaly.class, "-i", in.toString(), "-w", "100"));
+      assertError(TS2SequiturGrammar.class, message, run(TS2SequiturGrammar.class, "-d",
+          in.toString(), "-o", dir.resolve("g.txt").toString(), "-w", "100"));
+      assertError(SamplerAnomaly.class, message, run(SamplerAnomaly.class, "-d", in.toString(),
+          "-o", dir.resolve("s.txt").toString(), "-w", "100"));
+      assertFiles(dir, "in.csv");
+    }
+    finally {
+      in.toFile().setReadable(true);
+    }
+  }
+
   // rulings 5 and 39: the ranges are checked while parsing; before, -w 1 and -p 0 exited 0 with
   // no discord, -w 0, -p -3, -a 21 and -n -1 ended in a stack trace
 
@@ -337,6 +424,16 @@ public class TestCliErrorLines {
     assertError(GrammarVizAnomaly.class, "cannot write output file "
         + noDir.resolve("x_coverage.txt") + ": no such directory " + noDir, r);
     assertTrue(String.join("\n", r.stdout), discords(r).isEmpty());
+    // the distances file is checked too
+    Path ro = Files.write(dir.resolve("q_distances.txt"), new byte[0]);
+    if (ro.toFile().setWritable(false) && !Files.isWritable(ro)) {
+      r = run(GrammarVizAnomaly.class, "-i", DATA, "-alg", "RRA", "-w", "100", "-n", "1", "-o",
+          dir.resolve("q").toString());
+      assertError(GrammarVizAnomaly.class, "cannot write output file " + ro
+          + ": permission denied", r);
+      ro.toFile().setWritable(true);
+    }
+    Files.delete(ro);
     // HOTSAX and BRUTEFORCE write no -o file, so they do not check it
     r = run(GrammarVizAnomaly.class, "-i", DATA, "-alg", "HOTSAX", "-w", "100", "-n", "1", "-o",
         noDir.resolve("x").toString());

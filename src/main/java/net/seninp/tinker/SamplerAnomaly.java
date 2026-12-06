@@ -50,10 +50,6 @@ public class SamplerAnomaly {
     // an argument that starts with @ is taken literally, not as a file of arguments
     JCommander jct = JCommander.newBuilder().addObject(params).expandAtSign(false).build();
 
-    if (0 == args.length) {
-      jct.usage();
-      return;
-    }
     try {
       jct.parse(args);
       if (!params.help) {
@@ -63,8 +59,13 @@ public class SamplerAnomaly {
     }
     catch (ParameterException e) {
       // a bad, unknown or missing argument such as --threshold 0: one Error: line, not a stack
-      // trace
+      // trace; with no arguments at all (-d and -o missing) the usage follows (ruling 84)
       System.err.println("Error: " + e.getMessage());
+      if (0 == args.length) {
+        StringBuilder usage = new StringBuilder();
+        jct.getUsageFormatter().usage(usage);
+        System.err.println(usage);
+      }
       System.exit(-1);
     }
     if (params.help) {

@@ -80,99 +80,98 @@ public class GrammarVizAnomaly {
     // an argument that starts with @ is taken literally, not as a file of arguments
     JCommander jct = JCommander.newBuilder().addObject(params).expandAtSign(false).build();
 
-    if (0 == args.length) {
-      jct.usage();
+    try {
+      jct.parse(args);
+      if (!params.help && usesPaa(GrammarVizAnomalyParameters.ALGORITHM)) {
+        SaxSizeValidator.checkPaaFitsWindow(GrammarVizAnomalyParameters.SAX_WINDOW_SIZE,
+            GrammarVizAnomalyParameters.SAX_PAA_SIZE);
+      }
     }
-    else {
-
-      try {
-        jct.parse(args);
-        if (!params.help && usesPaa(GrammarVizAnomalyParameters.ALGORITHM)) {
-          SaxSizeValidator.checkPaaFitsWindow(GrammarVizAnomalyParameters.SAX_WINDOW_SIZE,
-              GrammarVizAnomalyParameters.SAX_PAA_SIZE);
-        }
+    catch (ParameterException e) {
+      // a bad, unknown or missing argument such as --threshold 0: one Error: line, not a stack
+      // trace; with no arguments at all (-i missing) the usage follows (ruling 84)
+      System.err.println("Error: " + e.getMessage());
+      if (0 == args.length) {
+        StringBuilder usage = new StringBuilder();
+        jct.getUsageFormatter().usage(usage);
+        System.err.println(usage);
       }
-      catch (ParameterException e) {
-        // a bad, unknown or missing argument such as --threshold 0: one Error: line, not a stack
-        // trace
-        System.err.println("Error: " + e.getMessage());
-        System.exit(1);
-      }
-      if (params.help) {
-        jct.usage();
-        return;
-      }
-      // get params printed
-      //
-      StringBuffer sb = new StringBuffer(1024);
-      sb.append(CR).append("GrammarViz2 CLI anomaly discovery").append(CR);
-      sb.append("parameters:").append(CR);
+      System.exit(1);
+    }
+    if (params.help) {
+      jct.usage();
+      return;
+    }
+    // get params printed
+    //
+    StringBuffer sb = new StringBuffer(1024);
+    sb.append(CR).append("GrammarViz2 CLI anomaly discovery").append(CR);
+    sb.append("parameters:").append(CR);
 
-      sb.append(" input file:                  ").append(GrammarVizAnomalyParameters.IN_FILE)
-          .append(CR);
-      sb.append(" output files prefix:         ").append(GrammarVizAnomalyParameters.OUT_FILE)
-          .append(CR);
+    sb.append(" input file:                  ").append(GrammarVizAnomalyParameters.IN_FILE)
+        .append(CR);
+    sb.append(" output files prefix:         ").append(GrammarVizAnomalyParameters.OUT_FILE)
+        .append(CR);
 
-      sb.append(" Algorithm implementation:    ").append(GrammarVizAnomalyParameters.ALGORITHM)
-          .append(CR);
-      sb.append(" Num. of discords to report:  ").append(GrammarVizAnomalyParameters.DISCORDS_NUM)
-          .append(CR);
+    sb.append(" Algorithm implementation:    ").append(GrammarVizAnomalyParameters.ALGORITHM)
+        .append(CR);
+    sb.append(" Num. of discords to report:  ").append(GrammarVizAnomalyParameters.DISCORDS_NUM)
+        .append(CR);
 
+    if (!(AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)
+        || AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM))) {
+      sb.append(" SAX sliding window size:     ")
+          .append(GrammarVizAnomalyParameters.SAX_WINDOW_SIZE).append(CR);
+    }
+
+    if (!(AnomalyAlgorithm.BRUTEFORCE.equals(GrammarVizAnomalyParameters.ALGORITHM))) {
       if (!(AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)
           || AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM))) {
-        sb.append(" SAX sliding window size:     ")
-            .append(GrammarVizAnomalyParameters.SAX_WINDOW_SIZE).append(CR);
+        sb.append(" SAX PAA size:                ")
+            .append(GrammarVizAnomalyParameters.SAX_PAA_SIZE).append(CR);
+        sb.append(" SAX alphabet size:           ")
+            .append(GrammarVizAnomalyParameters.SAX_ALPHABET_SIZE).append(CR);
       }
+      sb.append(" SAX numerosity reduction:    ")
+          .append(GrammarVizAnomalyParameters.SAX_NR_STRATEGY).append(CR);
+      sb.append(" SAX normalization threshold: ")
+          .append(GrammarVizAnomalyParameters.SAX_NORM_THRESHOLD).append(CR);
+    }
 
-      if (!(AnomalyAlgorithm.BRUTEFORCE.equals(GrammarVizAnomalyParameters.ALGORITHM))) {
-        if (!(AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)
-            || AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM))) {
-          sb.append(" SAX PAA size:                ")
-              .append(GrammarVizAnomalyParameters.SAX_PAA_SIZE).append(CR);
-          sb.append(" SAX alphabet size:           ")
-              .append(GrammarVizAnomalyParameters.SAX_ALPHABET_SIZE).append(CR);
-        }
-        sb.append(" SAX numerosity reduction:    ")
-            .append(GrammarVizAnomalyParameters.SAX_NR_STRATEGY).append(CR);
-        sb.append(" SAX normalization threshold: ")
-            .append(GrammarVizAnomalyParameters.SAX_NORM_THRESHOLD).append(CR);
-      }
+    if (AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)
+        || AnomalyAlgorithm.RRA.equals(GrammarVizAnomalyParameters.ALGORITHM)
+        || AnomalyAlgorithm.RRAPRUNED.equals(GrammarVizAnomalyParameters.ALGORITHM)
+        || AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
+      sb.append(" GI Algorithm:                ")
+          .append(GrammarVizAnomalyParameters.GI_ALGORITHM_IMPLEMENTATION).append(CR);
+      sb.append(" RRA span cache budget, MiB:  ")
+          .append(GrammarVizAnomalyParameters.SPAN_CACHE_MB).append(CR);
+    }
 
-      if (AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)
-          || AnomalyAlgorithm.RRA.equals(GrammarVizAnomalyParameters.ALGORITHM)
-          || AnomalyAlgorithm.RRAPRUNED.equals(GrammarVizAnomalyParameters.ALGORITHM)
-          || AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
-        sb.append(" GI Algorithm:                ")
-            .append(GrammarVizAnomalyParameters.GI_ALGORITHM_IMPLEMENTATION).append(CR);
-        sb.append(" RRA span cache budget, MiB:  ")
-            .append(GrammarVizAnomalyParameters.SPAN_CACHE_MB).append(CR);
-      }
+    if (AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)
+        || AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
+      sb.append(" Grid boundaries:             ")
+          .append(GrammarVizAnomalyParameters.GRID_BOUNDARIES).append(CR);
+    }
 
-      if (AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)
-          || AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
-        sb.append(" Grid boundaries:             ")
-            .append(GrammarVizAnomalyParameters.GRID_BOUNDARIES).append(CR);
-      }
+    if ((AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)
+        || AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM))
+        && !(Double.isNaN(GrammarVizAnomalyParameters.SUBSAMPLING_FRACTION))) {
+      sb.append(" Subsampling fraction:        ")
+          .append(GrammarVizAnomalyParameters.SUBSAMPLING_FRACTION).append(CR);
+    }
 
-      if ((AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)
-          || AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM))
-          && !(Double.isNaN(GrammarVizAnomalyParameters.SUBSAMPLING_FRACTION))) {
-        sb.append(" Subsampling fraction:        ")
-            .append(GrammarVizAnomalyParameters.SUBSAMPLING_FRACTION).append(CR);
-      }
+    System.out.println(sb.toString());
 
-      System.out.println(sb.toString());
-
-      try {
-        run();
-      }
-      catch (IOException | SAXException | IllegalArgumentException e) {
-        // a bad -b or --subsample, a missing input, an unwritable output, a series that is
-        // empty, NaN only, infinite somewhere or shorter than the window, or a library error:
-        // one Error: line, not a stack trace
-        System.err.println("Error: " + e.getMessage());
-        System.exit(1);
-      }
+    try {
+      run();
+    }
+    catch (IOException | SAXException | IllegalArgumentException e) {
+      // a bad -b or --subsample, a missing input, an unwritable output, a series that is
+      // empty, NaN only, infinite somewhere or shorter than the window, or a library error:
+      // one Error: line, not a stack trace
+      System.err.println("Error: " + e.getMessage());
+      System.exit(1);
     }
   }
 

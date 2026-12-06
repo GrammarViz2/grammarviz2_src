@@ -53,11 +53,13 @@ master cannot be mistaken for the released jar.
   as GI's CLIs do; before, it printed the usage and exited 0. `--help` still exits 0.
 - **SamplerAnomaly is a CLI like the others (GV2-P1-06, ruling 83).** `-d` and `-o` are
   required, `--algorithm SEQUITUR` now builds a Sequitur grammar (it was ignored; the default is
-  RePair, as before, so default output is unchanged), and the parameters are printed.
-- **SamplerAnomaly often stops after one discord at its default threshold of 0.5 (ruling 86).**
-  A flat span now compares as zeros. ecg0606's SD is 0.376, so at 0.5 almost every span is
-  flat: at `-w 100 -p 4 -a 4 -n 2` both grammars stop after the same single discord, two flat
-  spans being at distance 0.0. With `--threshold 0.01`, the other CLIs' default, each finds 2.
+  RePair, as before), and the parameters are printed.
+- **SamplerAnomaly's default normalization threshold is 0.01, not 0.5 (ruling 87),** as in the
+  other CLIs, GI's RulePrunerPrinter and the ports, so the parameters a minimal-grammar
+  selection picks at 0.01 run at the same threshold. At 0.5 almost every span of a series such
+  as ecg0606 (SD 0.376) is flat; flat spans compare as zeros (ruling 86), so at
+  `-w 100 -p 4 -a 4 -n 2` the sampler stopped after one discord. It now finds 2.
+  `--threshold 0.5` gives the old behaviour.
 - **README:** three CLIs, not two; the `-alg` list includes EXPERIMENT (GV2-P1-16).
 
 ### RRA results and the jmotif-sax 2.1.0 pin
@@ -304,7 +306,8 @@ master cannot be mistaken for the released jar.
   value. `+Infinity` is rejected too (see "The normalization threshold must be finite" under
   Changed). Passing 0 now fails; the defaults
   (`GrammarVizAnomaly` and `TS2SequiturGrammar` 0.01, `SamplerAnomaly` 0.5, GUI 0.05) are
-  unchanged. The check matches jmotif-sax's pending rule (jMotif/SAX#46). (Corrected
+  unchanged here; ruling 87 later set SamplerAnomaly's to 0.01 (above). The check matches
+  jmotif-sax's pending rule (jMotif/SAX#46). (Corrected
   2026-12-05: this entry gave the message as `must be > 0`; ruling 19 changed it to `must be
   finite and > 0` before any release printed it.)
 - **The Options dialog reads the threshold as typed.** Since the field was added (1.0), it

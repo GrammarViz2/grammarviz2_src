@@ -13,6 +13,7 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -479,9 +480,9 @@ public class TestCliErrorLines {
         "Invalid value for --algorithm parameter. Allowed values:[Sequitur, RePair]",
         run(SamplerAnomaly.class, "-d", DATA, "-o", out, "--algorithm", "FOO"));
     assertFiles(dir);
-    // threshold 0.01: at the sampler's default 0.5 almost every ecg0606 span is flat (the
-    // series SD is 0.376), flat spans compare as zeros (ruling 86), and both grammars stop
-    // after the same one discord
+    // -w 60: at -w 100 the two grammars find the same two discords on ecg0606. At threshold
+    // 0.5 almost every ecg0606 span is flat (the series SD is 0.376), flat spans compare as
+    // zeros (ruling 86), and both grammars stop after the same one discord
     String[] common = { "-d", DATA, "-w", "60", "-p", "4", "-a", "4", "-n", "2", "--threshold",
         "0.01" };
     List<List<String>> outputs = new ArrayList<>();
@@ -505,5 +506,22 @@ public class TestCliErrorLines {
     // RePair output too
     assertEquals(outputs.get(1), outputs.get(0));
     assertNotEquals(outputs.get(1), outputs.get(2));
+  }
+
+  // ruling 87: the sampler's default threshold is 0.01, as in the other CLIs; at 0.5 this run
+  // stopped after one discord
+
+  @Test(timeout = 300000)
+  public void samplerDefaultThresholdFindsTwoDiscordsOnEcg() throws Exception {
+    Path dir = Files.createTempDirectory("cli-errors");
+    Path o = dir.resolve("s.txt");
+    Result r = run(SamplerAnomaly.class, "-d", DATA, "-w", "100", "-p", "4", "-a", "4", "-n",
+        "2", "-o", o.toString());
+    assertEquals(String.join("\n", r.stderr), 0, r.exitCode);
+    assertTrue(String.join("\n", r.stdout),
+        r.stdout.contains("  SAX normalization threshold: 0.01"));
+    // the output marks each point of discord k with k
+    List<String> marks = new ArrayList<>(new TreeSet<>(Files.readAllLines(o)));
+    assertEquals(Arrays.asList("0", "1", "2"), marks);
   }
 }

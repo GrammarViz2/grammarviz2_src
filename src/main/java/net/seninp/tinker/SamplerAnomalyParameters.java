@@ -61,7 +61,7 @@ public class SamplerAnomalyParameters {
 
   @Parameter(names = "--threshold", description = "SAX normalization threshold, finite and > 0",
       validateValueWith = NormalizationThresholdValidator.class)
-  public static double SAX_NORM_THRESHOLD = 0.5;
+  public static double SAX_NORM_THRESHOLD = 0.01;
 
   // GI parameter
   //

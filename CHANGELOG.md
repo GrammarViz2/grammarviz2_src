@@ -8,6 +8,35 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 Master builds as `3.0.8-SNAPSHOT` until the next release, so a local `mvn install` of
 master cannot be mistaken for the released jar.
 
+### Command lines and file readers (audit 2)
+- **Missing values keep their position (GV2-P1-02, ruling 37).** The three CLIs and the GUI
+  loader read through one reader: a blank line, `nan`, `NaN` and `NA` become NaN and are
+  imputed. Before, all but `NaN` were skipped and later points moved up (ECG 0606 with `nan` at
+  rows 400-403: first RRA discord at 415, not 419). Other text rows are still skipped: the CLIs
+  log one INFO line per row, the GUI logs the count. A trailing blank line now adds a point.
+- **Infinite values are rejected (GV2-P1-03, ruling 24).** `inf`, `-inf`, `Infinity` and
+  numbers that overflow, such as `1e400`, stop the CLIs with
+  `Error: series must be finite, got Inf at index N` and fail the GUI load with the same text.
+  Before, the CLIs ran on them and exited 0, and the GUI skipped `Infinity` but loaded `1e400`.
+- **Every error is one `Error:` line (GV2-P1-05, -07; rulings 39, 75, 76).** Argument errors,
+  a missing or unreadable input, an unwritable output, an empty, NaN-only or too-short series,
+  with exit 1 (SamplerAnomaly 255) and no stack trace. Messages without the prefix now have it.
+  The file messages are jMotif/GI's (`cannot write output file x: no such directory d`).
+- **`-w`, `-p`, `-a`, `-n` and `--span_cache_mb` are checked while parsing (GV2-P1-04, -05;
+  rulings 5, 39).** Now refused: window below 2, PAA below 1, PAA above the window (HOTSAX, RRA,
+  RRAPRUNED, TS2SequiturGrammar, SamplerAnomaly), alphabet outside 2..20, `-n` below 1, a
+  negative or NaN cache budget. Before, `-w 1`, `-p 0` and `-n 0` exited 0 with no discord;
+  the others ended in a stack trace.
+- **GrammarVizAnomaly checks the `-o` files before reading the data (GV2-P1-07).** Before, an
+  unwritable prefix failed after the discords were printed. HOTSAX and BRUTEFORCE write no file
+  and do not check it.
+- **TS2SequiturGrammar no longer exits 0 on a read-only output file (GV2-P1-07).** It prints
+  `Error: cannot write output file x: permission denied` and exits 1.
+- **SamplerAnomaly is a CLI like the others (GV2-P1-06, ruling 83).** `-d` and `-o` are
+  required, `--algorithm SEQUITUR` now builds a Sequitur grammar (it was ignored; the default is
+  RePair, as before, so default output is unchanged), and the parameters are printed.
+- **README:** three CLIs, not two; the `-alg` list includes EXPERIMENT (GV2-P1-16).
+
 ### Added
 - **The Options dialog's grammar file, anomalies file and charts folder take effect (ruling 13
   of 2026-12-05).** The three settings have been in the dialog since the GUI's user session was

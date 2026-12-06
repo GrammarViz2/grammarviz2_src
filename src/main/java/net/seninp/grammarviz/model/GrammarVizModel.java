@@ -1,17 +1,14 @@
 package net.seninp.grammarviz.model;
 
-import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
-import java.math.BigDecimal;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.ArrayList;
 import java.util.Arrays;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,6 +27,7 @@ import net.seninp.jmotif.sax.alphabet.NormalAlphabet;
 import net.seninp.jmotif.sax.datastructure.SAXRecords;
 import net.seninp.jmotif.sax.parallel.ParallelSAXImplementation;
 import net.seninp.util.NaNImputation;
+import net.seninp.util.SeriesReader;
 import net.seninp.util.StackTrace;
 
 /**
@@ -144,32 +142,19 @@ public class GrammarVizModel {
       }
     }
 
-    // read the first column into a local list; skip rows whose first token is not a number (a
-    // header, a blank line, a comma-separated row), as jmotif-sax TSProcessor.readTS does for the
-    // CLI, but keep NaN rows: their values are imputed below. The model's series changes only when
-    // the file yields at least one value.
-    ArrayList<Double> data = new ArrayList<Double>();
-    long skipped = 0;
-    try (BufferedReader reader = Files.newBufferedReader(path, DEFAULT_CHARSET)) {
-      String line = null;
-      long lineCounter = 0;
-      while ((line = reader.readLine()) != null) {
-        String[] lineSplit = line.trim().split("\\s+");
-        double value;
-        try {
-          value = parseValue(lineSplit[0]);
-        }
-        catch (NumberFormatException e) {
-          skipped++;
-          continue;
-        }
-        data.add(value);
-        lineCounter++;
-        // break the load if needed
-        if ((loadLimit > 0) && (lineCounter >= loadLimit)) {
-          break;
-        }
-      }
+    // read the first column: blank lines and nan, NaN and NA are missing values, kept as NaN and
+    // imputed below; an infinite value fails the load; a row whose first token is not a number
+    // (a header, a comma-separated row) is skipped. The model's series changes only when the
+    // file yields at least one value.
+    SeriesReader.Result read;
+    try {
+      read = SeriesReader.read(path, loadLimit);
+    }
+    catch (IllegalArgumentException e) {
+      // an infinite value: series must be finite, got Inf at index N
+      this.clearData();
+      this.log("unable to load data - " + this.dataFileName + ": " + e.getMessage());
+      return;
     }
     catch (IOException e) {
       LOGGER.error("error while trying to read data from {}", this.dataFileName, e);
@@ -179,23 +164,19 @@ public class GrammarVizModel {
       return;
     }
 
+    int skipped = read.getSkipped().size();
     if (skipped > 0) {
       LOGGER.info("skipped {} non-numeric rows in {}", skipped, this.dataFileName);
       this.log("skipped " + skipped + " rows of " + this.dataFileName
           + " whose first column is not a number");
     }
 
-    if (data.isEmpty()) {
+    double[] values = read.getSeries();
+    if (values.length == 0) {
       this.clearData();
       this.log("unable to load data - " + this.dataFileName
           + " has no numeric values in its first whitespace-separated column");
       return;
-    }
-
-    // convert to simple doubles array
-    double[] values = new double[data.size()];
-    for (int i = 0; i < data.size(); i++) {
-      values[i] = data.get(i);
     }
 
     // replace NaN values by linear interpolation, before any other work
@@ -225,27 +206,6 @@ public class GrammarVizModel {
     // and send the timeseries
     this.messageBoard.fire(new GrammarVizMessage(GrammarVizMessage.TIME_SERIES_MESSAGE, this.ts));
 
-  }
-
-  /**
-   * Reads one value of the first column: a decimal number, or NaN (as Java writes it, "NaN").
-   * Other text, such as "Infinity", is not a value.
-   *
-   * @param token the first whitespace-separated token of a row.
-   * @return the value.
-   * @throws NumberFormatException if the token is not a value.
-   */
-  static double parseValue(String token) {
-    try {
-      return new BigDecimal(token).doubleValue();
-    }
-    catch (NumberFormatException e) {
-      // BigDecimal has no NaN; Double.parseDouble also reads "+NaN" and "-NaN"
-      if (token.endsWith("NaN") && Double.isNaN(Double.parseDouble(token))) {
-        return Double.NaN;
-      }
-      throw e;
-    }
   }
 
   /**

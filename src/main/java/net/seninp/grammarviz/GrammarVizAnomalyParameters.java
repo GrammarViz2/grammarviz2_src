@@ -6,6 +6,7 @@ import com.beust.jcommander.Parameter;
 import net.seninp.gi.GIAlgorithm;
 import net.seninp.grammarviz.anomaly.AnomalyAlgorithm;
 import net.seninp.grammarviz.cli.NormalizationThresholdValidator;
+import net.seninp.grammarviz.cli.SaxSizeValidator;
 import net.seninp.grammarviz.cli.UnknownArgumentValidator;
 import net.seninp.jmotif.sax.NumerosityReductionStrategy;
 
@@ -37,13 +38,17 @@ public class GrammarVizAnomalyParameters {
 
   // discretization parameters
   //
-  @Parameter(names = { "--window_size", "-w" }, description = "Sliding window size")
+  @Parameter(names = { "--window_size", "-w" }, description = "Sliding window size, at least 2",
+      validateValueWith = SaxSizeValidator.Window.class)
   public static int SAX_WINDOW_SIZE = 170;
 
-  @Parameter(names = { "--word_size", "-p" }, description = "PAA word size")
+  @Parameter(names = { "--word_size", "-p" },
+      description = "PAA word size, at least 1 and at most the window size",
+      validateValueWith = SaxSizeValidator.Paa.class)
   public static int SAX_PAA_SIZE = 4;
 
-  @Parameter(names = { "--alphabet_size", "-a" }, description = "SAX alphabet size")
+  @Parameter(names = { "--alphabet_size", "-a" }, description = "SAX alphabet size, 2 to 20",
+      validateValueWith = SaxSizeValidator.Alphabet.class)
   public static int SAX_ALPHABET_SIZE = 4;
 
   @Parameter(names = "--strategy", description = "Numerosity reduction strategy")
@@ -58,11 +63,14 @@ public class GrammarVizAnomalyParameters {
   @Parameter(names = { "--algorithm", "-alg" }, description = "The algorithm to use")
   public static AnomalyAlgorithm ALGORITHM = AnomalyAlgorithm.RRA;
   
-  @Parameter(names = { "--discords_num", "-n" }, description = "The number of discords to report")
+  @Parameter(names = { "--discords_num", "-n" },
+      description = "The number of discords to report, at least 1",
+      validateValueWith = SaxSizeValidator.DiscordCount.class)
   public static int DISCORDS_NUM = 5;
 
   @Parameter(names = { "--span_cache_mb" }, description = "RRA span-cache memory budget in MiB"
-      + " (0 disables the cache; results are identical for every value)")
+      + " (0 disables the cache; results are identical for every value)",
+      validateValueWith = SaxSizeValidator.SpanCache.class)
   public static double SPAN_CACHE_MB = 256;
   
   // GI parameter

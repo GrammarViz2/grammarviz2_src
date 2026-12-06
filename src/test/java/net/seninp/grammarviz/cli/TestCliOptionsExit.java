@@ -96,7 +96,8 @@ public class TestCliOptionsExit {
   }
 
   private static void assertMessageOnly(Result r, String message) {
-    assertEquals(String.join("\n", r.stderr), Arrays.asList(message), r.stderr);
+    // rulings 39 and 76: every error is one line that starts with Error:
+    assertEquals(String.join("\n", r.stderr), Arrays.asList("Error: " + message), r.stderr);
   }
 
   private static void assertEmpty(Path dir) throws IOException {
@@ -194,8 +195,8 @@ public class TestCliOptionsExit {
     String out = dir.resolve("missing").resolve("out.txt").toString();
     Result r = run(TS2SequiturGrammar.class, "-d", DATA, "-o", out, "-w", "100", "-p", "4", "-a",
         "4");
-    assertMessageOnly(r, "cannot write the output file " + out + ": the directory "
-        + dir.resolve("missing") + " does not exist");
+    assertMessageOnly(r, "cannot write output file " + out + ": no such directory "
+        + dir.resolve("missing"));
     assertEquals(1, r.exitCode);
     assertEmpty(dir);
   }

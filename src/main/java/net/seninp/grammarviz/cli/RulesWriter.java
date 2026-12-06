@@ -3,8 +3,6 @@ package net.seninp.grammarviz.cli;
 import net.seninp.gi.logic.GrammarRuleRecord;
 import net.seninp.gi.logic.GrammarRules;
 import net.seninp.gi.logic.RuleInterval;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.BufferedWriter;
 import java.io.File;
@@ -17,7 +15,6 @@ import java.util.List;
  * Write GrammarRules to an output file.
  */
 public class RulesWriter {
-    private static final Logger logger = LoggerFactory.getLogger(RulesWriter.class);
     private static final String NEWLINE = System.lineSeparator();
 
     private String fname;
@@ -28,17 +25,21 @@ public class RulesWriter {
         this.writer = null;
     }
 
-    public RulesWriter write(GrammarRules rules) {
+    /**
+     * Writes the rules.
+     *
+     * @param rules the rules.
+     * @return this writer.
+     * @throws IOException if the file cannot be written; the message names it. Before, the
+     *     error was logged and TS2SequiturGrammar exited 0 without an output.
+     */
+    public RulesWriter write(GrammarRules rules) throws IOException {
         try (BufferedWriter writer = new BufferedWriter(new FileWriter(new File(this.fname)))) {
             this.writer = writer;
             this.writeHeader()
                 .writeRules(rules);
         } catch (IOException e) {
-            if (logger.isDebugEnabled()) {
-                logger.error("Encountered error while writing stats file: " + e.getMessage(), e);
-            } else {
-                logger.error("Encountered error while writing stats file: " + e.getMessage());
-            }
+            throw new IOException("cannot write output file " + fname + ": " + e.getMessage(), e);
         }
         return this;
     }

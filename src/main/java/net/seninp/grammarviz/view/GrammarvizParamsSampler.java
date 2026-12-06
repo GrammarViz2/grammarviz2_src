@@ -124,17 +124,19 @@ public class GrammarvizParamsSampler implements Callable<String> {
     final int total = (null == progress) ? 0 : countGridPoints(boundaries, winLimit);
     int done = 0;
 
-    // inclusive MAX bounds (<=) so the user's typed MAX is actually evaluated
-    for (int windowSize = boundaries[0]; windowSize <= winLimit; windowSize += boundaries[2]) {
+    // inclusive MAX bounds (<=) so the user's typed MAX is actually evaluated. The counters are
+    // long: the fields accept values up to Integer.MAX_VALUE, and an int counter wraps round
+    // past it and never ends. A PAA above the window is not a grid point, so the PAA loop stops
+    // at the window.
+    for (long w = boundaries[0]; w <= winLimit; w += boundaries[2]) {
+      int windowSize = (int) w;
 
-      for (int paaSize = boundaries[3]; paaSize <= boundaries[4]; paaSize += boundaries[5]) {
+      long paaMax = Math.min(boundaries[4], windowSize);
+      for (long paa = boundaries[3]; paa <= paaMax; paa += boundaries[5]) {
+        int paaSize = (int) paa;
 
-        // check for invalid cases
-        if (paaSize > windowSize) {
-          continue;
-        }
-
-        for (int alphabetSize = boundaries[6]; alphabetSize <= boundaries[7]; alphabetSize += boundaries[8]) {
+        for (long a = boundaries[6]; a <= boundaries[7]; a += boundaries[8]) {
+          int alphabetSize = (int) a;
 
           if (Thread.currentThread().isInterrupted()) {
             throw new InterruptedException("sampler interrupted by the user");
@@ -170,26 +172,32 @@ public class GrammarvizParamsSampler implements Callable<String> {
 
   /**
    * Counts the (window, PAA, alphabet) triples {@link #sampleGrid} visits: the same inclusive
-   * bounds and PAA&gt;window skip, so progress reaches exactly 100%.
+   * bounds and PAA&gt;window skip, so progress reaches exactly 100%. The PAA and alphabet counts
+   * are computed, not looped over, so a bound near Integer.MAX_VALUE costs nothing.
    *
    * @param boundaries the 9-element grid (see {@link #sampleGrid}).
    * @param winLimit the effective window upper bound.
-   * @return the number of grid points.
+   * @return the number of grid points, capped at Integer.MAX_VALUE.
    */
   static int countGridPoints(int[] boundaries, int winLimit) {
-    int alphabets = 0;
-    for (int a = boundaries[6]; a <= boundaries[7]; a += boundaries[8]) {
-      alphabets++;
+    long alphabets = valuesInRange(boundaries[6], boundaries[7], boundaries[8]);
+    long count = 0;
+    for (long w = boundaries[0]; w <= winLimit; w += boundaries[2]) {
+      count += alphabets * valuesInRange(boundaries[3], Math.min(boundaries[4], w), boundaries[5]);
     }
-    int count = 0;
-    for (int w = boundaries[0]; w <= winLimit; w += boundaries[2]) {
-      for (int paa = boundaries[3]; paa <= boundaries[4]; paa += boundaries[5]) {
-        if (paa <= w) {
-          count += alphabets;
-        }
-      }
-    }
-    return count;
+    return (int) Math.min(count, Integer.MAX_VALUE);
+  }
+
+  /**
+   * Counts min, min + step, ... up to max inclusive.
+   *
+   * @param min the first value.
+   * @param max the inclusive upper bound.
+   * @param step the step, greater than 0.
+   * @return the number of values, 0 if max &lt; min.
+   */
+  private static long valuesInRange(long min, long max, long step) {
+    return (max < min) ? 0 : (max - min) / step + 1;
   }
 
   /**

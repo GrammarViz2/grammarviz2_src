@@ -232,6 +232,26 @@ master cannot be mistaken for the released jar.
   `TestOptionParameters` checks the parameter classes and `TestCliOptionsExit` runs each CLI
   in a child JVM.
 
+### Fixed: GUI and packaging
+- **The parameter guesser ends when a PAA bound or a step is near 2147483647 (GV2-P1-08).** Its
+  int loop counters wrapped round, so the run never ended and Stop could not end it. The loops
+  now use long counters and stop the PAA at the window; Stop ends the run.
+- **The Rules periodicity tab shows Period and Period error (GV2-P1-09, ruling 81).** Every
+  release showed 0 for both: the code that set them was commented out from the start (1f9eabc,
+  August 2014). Period is the mean gap between consecutive occurrence starts, in points; Period
+  error is the population standard deviation of those gaps. A rule with one occurrence shows
+  blank cells.
+- **The About dialog shows its text (GV2-P1-13).** `AboutText.html` sat in `src/resources`,
+  which Maven does not package, so no jar on Maven Central (1.0.0, 3.0.0 to 3.0.7) had it and
+  the dialog was empty. It is now in `src/main/resources`.
+- **The release build checks the javadoc (GV2-P1-18, ruling 40).** The release profile no longer
+  turns doclint off, and a javadoc error fails it; the five errors (`<tt>` in
+  `tinker/Interval.java`) are fixed.
+- **The self-contained jar leaves out two dependency files (GV2-P1-18).** jmotif-sax 2.0.3's
+  `simplelogger.properties` and the root `module-info.class` (logback-classic's, which won over
+  logback-core's and MigLayout's) are excluded with SLF4J's under `META-INF/versions/9`, as in
+  GI.
+
 ### Changed
 - **RRASAMPLED and EXPERIMENT grid maxima are inclusive (ruling 18 of 2026-12-05, GV-3).** A
   `-b` grid now visits `min, min + step, ...` up to and including the largest value that does

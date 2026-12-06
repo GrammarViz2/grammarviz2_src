@@ -3,7 +3,13 @@ package net.seninp.grammarviz.view;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 import java.util.ArrayList;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import net.seninp.gi.GIAlgorithm;
@@ -104,6 +110,77 @@ public class TestParamsSamplerGrid {
       assertEquals(12, calls.get(k)[1]);
     }
     assertEquals(6, res.size());
+  }
+
+  /**
+   * Runs {@code task} on a daemon thread and returns its result, or fails if it does not finish
+   * in 10 s (an int loop counter that wraps round past Integer.MAX_VALUE never finishes).
+   */
+  private static <T> T within10s(Callable<T> task) throws Exception {
+    ExecutorService ex = Executors.newSingleThreadExecutor(r -> {
+      Thread t = new Thread(r, "grid-test");
+      t.setDaemon(true);
+      return t;
+    });
+    try {
+      return ex.submit(task).get(10, TimeUnit.SECONDS);
+    }
+    catch (TimeoutException e) {
+      fail("did not finish in 10 s");
+      return null;
+    }
+    finally {
+      ex.shutdownNow();
+    }
+  }
+
+  @Test
+  public void gridCountEndsWhenBoundsAreNearIntMax() throws Exception {
+    // GV2-P1-08: the guesser fields accept up to Integer.MAX_VALUE; the int counters wrapped
+    // round and the count never returned. PAA values above the window are not grid points:
+    // 20 windows 10..200, PAA 2..w (w - 1 values, 2080 in all), 9 alphabets
+    assertEquals(Integer.valueOf(18720), within10s(() -> GrammarvizParamsSampler
+        .countGridPoints(new int[] { 10, 200, 10, 2, Integer.MAX_VALUE, 1, 2, 10, 1 }, 200)));
+    // PAA 2 only (the next one, 1002, exceeds every window): 20 x 9
+    assertEquals(Integer.valueOf(180), within10s(() -> GrammarvizParamsSampler
+        .countGridPoints(new int[] { 10, 200, 10, 2, 2147483000, 1000, 2, 10, 1 }, 200)));
+    // a window step and an alphabet step of Integer.MAX_VALUE: one window, one alphabet
+    assertEquals(Integer.valueOf(9), within10s(() -> GrammarvizParamsSampler.countGridPoints(
+        new int[] { 10, 200, Integer.MAX_VALUE, 2, 10, 1, 2, 10, Integer.MAX_VALUE }, 200)));
+  }
+
+  @Test
+  public void gridScanEndsWhenEveryPaaExceedsTheWindow() throws Exception {
+    // PAA 50..Integer.MAX_VALUE on a window of 10: no grid point, and the scan must end
+    int[] boundaries = new int[] { 10, 10, 1, 50, Integer.MAX_VALUE, 1, 2, 10, 1 };
+    assertEquals(Integer.valueOf(0), within10s(() -> run(boundaries, 10).size()));
+  }
+
+  @Test
+  public void gridScanEndsWithStepsOfIntMax() throws Exception {
+    // a window step and an alphabet step of Integer.MAX_VALUE: the one point (10, 2, 4)
+    int[] boundaries = new int[] { 10, 200, Integer.MAX_VALUE, 2, 2, 1, 4, 10, Integer.MAX_VALUE };
+    assertEquals(Integer.valueOf(1), within10s(() -> run(boundaries, 200).size()));
+  }
+
+  @Test
+  public void stopEndsTheScanWhenThePaaMaximumIsIntMax() throws Exception {
+    // Stop interrupts the sampler thread; the scan must then end with InterruptedException,
+    // the grid count it runs first included
+    int[] boundaries = new int[] { 10, 200, 10, 2, Integer.MAX_VALUE, 1, 2, 10, 1 };
+    String outcome = within10s(() -> {
+      Thread.currentThread().interrupt();
+      try {
+        GrammarvizParamsSampler.sampleGrid(new RulePruner(ts), boundaries, 200,
+            GIAlgorithm.SEQUITUR, NumerosityReductionStrategy.EXACT, 0.01,
+            new ArrayList<SampledPoint>(), (done, total) -> { });
+        return "finished";
+      }
+      catch (InterruptedException e) {
+        return "interrupted";
+      }
+    });
+    assertEquals("interrupted", outcome);
   }
 
   @Test

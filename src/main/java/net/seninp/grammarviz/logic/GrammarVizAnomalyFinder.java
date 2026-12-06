@@ -5,6 +5,7 @@ import net.seninp.gi.logic.RuleInterval;
 import net.seninp.grammarviz.GrammarVizAnomaly;
 import net.seninp.grammarviz.anomaly.RRAImplementation;
 import net.seninp.grammarviz.anomaly.RRAIntervalBuilder;
+import net.seninp.grammarviz.anomaly.ToleranceStopReport;
 import net.seninp.grammarviz.model.GrammarVizListener;
 import net.seninp.grammarviz.model.GrammarVizMessage;
 import net.seninp.grammarviz.model.GrammarVizMessageBoard;
@@ -107,6 +108,7 @@ public class GrammarVizAnomalyFinder implements Runnable {
             + discord.getLength() + ", NN distance " + discord.getNNDistance() + ", rule "
             + GrammarVizAnomaly.formatRuleIdForDisplay(discord.getRuleId()));
       }
+      reportToleranceStop(this.chartData.discords);
     }
     catch (Exception e) {
       log(StackTrace.toString(e));
@@ -116,6 +118,32 @@ public class GrammarVizAnomalyFinder implements Runnable {
 
     long end = System.currentTimeMillis();
     log("discords found in " + SAXProcessor.timeToString(start, end));
+  }
+
+  /**
+   * Prints in the log pane the sentence RRA logs when the discord tolerance ended the search
+   * (ruling 82), if the result records one.
+   *
+   * @param discords the search result.
+   */
+  void reportToleranceStop(DiscordRecords discords) {
+    String stop = toleranceStopMessage(discords);
+    if (null != stop) {
+      log(stop);
+    }
+  }
+
+  /**
+   * Gets the tolerance-stop sentence from an RRA result.
+   *
+   * @param discords the search result; may be null.
+   * @return the sentence, or null when the result records none.
+   */
+  static String toleranceStopMessage(DiscordRecords discords) {
+    if (discords instanceof ToleranceStopReport) {
+      return ((ToleranceStopReport) discords).getToleranceStopMessage();
+    }
+    return null;
   }
 
   private void log(String message) {

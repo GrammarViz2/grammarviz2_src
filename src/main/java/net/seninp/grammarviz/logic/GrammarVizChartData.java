@@ -115,6 +115,7 @@ public class GrammarVizChartData implements GrammarVizListener {
    * @param rules the grammar rules collection.
    */
   public void setGrammarRules(GrammarRules rules) {
+    setRulePeriods(rules);
     this.grammarRules = rules;
   }
 
@@ -966,23 +967,55 @@ public class GrammarVizChartData implements GrammarVizListener {
     this.messageBoard.fire(message);
   }
 
-  @SuppressWarnings("unused")
-  private double getPeriodError(int[] starts, double meanPeriod) {
-    double sqd = 0.0;
-    for (int i = 1; i < starts.length; i++) {
-      double periodDiff = ((double) starts[i] - starts[i - 1]) - meanPeriod;
-      sqd = sqd + periodDiff * periodDiff;
+  /**
+   * Sets each rule's period and period error, the Rules periodicity tab's two columns (ruling
+   * 81): the period is the mean gap between consecutive occurrence starts, in points; the period
+   * error is the population standard deviation of those gaps (divided by the number of gaps, not
+   * by one less). A rule with fewer than two occurrences has no gap, and gets NaN for both.
+   *
+   * @param rules the rules; may be null.
+   */
+  static void setRulePeriods(GrammarRules rules) {
+    if (null == rules) {
+      return;
     }
-    return Math.sqrt(sqd / (starts.length - 1));
+    for (GrammarRuleRecord rule : rules) {
+      ArrayList<RuleInterval> intervals = rule.getRuleIntervals();
+      int[] starts = new int[(null == intervals) ? 0 : intervals.size()];
+      for (int i = 0; i < starts.length; i++) {
+        starts[i] = intervals.get(i).getStart();
+      }
+      double[] period = periodAndError(starts);
+      rule.setPeriod(period[0]);
+      rule.setPeriodError(period[1]);
+    }
   }
 
-  @SuppressWarnings("unused")
-  private double getMeanPeriod(int[] starts) {
-    int sum = 0;
-    for (int i = 1; i < starts.length; i++) {
-      sum = sum + starts[i] - starts[i - 1];
+  /**
+   * Computes the mean and the population standard deviation of the gaps between consecutive
+   * starts, taken in ascending order.
+   *
+   * @param starts the occurrence starts, in any order; not modified.
+   * @return {mean gap, population SD of the gaps}; {NaN, NaN} for fewer than two starts.
+   */
+  static double[] periodAndError(int[] starts) {
+    if (starts.length < 2) {
+      return new double[] { Double.NaN, Double.NaN };
     }
-    return ((double) sum) / (double) (starts.length - 1);
+    int[] sorted = starts.clone();
+    Arrays.sort(sorted);
+    int gaps = sorted.length - 1;
+    double sum = 0.0;
+    for (int i = 1; i < sorted.length; i++) {
+      sum += (double) sorted[i] - sorted[i - 1];
+    }
+    double mean = sum / gaps;
+    double sqd = 0.0;
+    for (int i = 1; i < sorted.length; i++) {
+      double d = ((double) sorted[i] - sorted[i - 1]) - mean;
+      sqd += d * d;
+    }
+    return new double[] { mean, Math.sqrt(sqd / gaps) };
   }
 
   @SuppressWarnings("unused")

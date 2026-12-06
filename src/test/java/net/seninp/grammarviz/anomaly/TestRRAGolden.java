@@ -129,6 +129,27 @@ public class TestRRAGolden {
     assertDiscords(d, expected);
   }
 
+  /**
+   * Ruling 86: RePair w60 p4 a4 EXACT on stdb_308_0, 10 discords. A flat span compares as zeros,
+   * so the top discord is 421, as in saxpy master on the same intervals; all ten rows match
+   * saxpy's bit for bit. Compared raw, the gap [0,7) was 421's nearest neighbour and 3613 led.
+   */
+  @Test(timeout = 120000)
+  public void repairOnStdb308MatchesSaxpy() throws Exception {
+    double[] series = RRATestSupport.loadSeries("data/stdb_308_0.txt", 0);
+    DiscordRecords d = RRATestSupport.runRRA(series, RRATestSupport.inferGrammar(
+        GIAlgorithm.REPAIR, series, 60, 4, 4, NumerosityReductionStrategy.EXACT, 0.01), 4, 10,
+        0.01);
+    // position, length, rule, distance
+    Object[][] expected = { { 421, 61, 45, 0.1359743676666654 },
+        { 3613, 63, 53, 0.13539318015067647 }, { 4774, 62, 113, 0.1326584460963433 },
+        { 4349, 62, 20, 0.1324030789015764 }, { 4847, 63, 155, 0.13167102963103128 },
+        { 846, 61, 8, 0.13163883029641757 }, { 1300, 61, 20, 0.13160616252385546 },
+        { 512, 61, 36, 0.13079944448642902 }, { 75, 74, 166, 0.13074718518417158 },
+        { 2745, 61, 26, 0.1306823609366043 } };
+    assertDiscords(d, expected);
+  }
+
   private static void assertDiscords(DiscordRecords d, Object[][] expected) {
     assertEquals(d.toString(), expected.length, d.getSize());
     for (int i = 0; i < expected.length; i++) {

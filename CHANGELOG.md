@@ -95,6 +95,19 @@ master cannot be mistaken for the released jar.
   still declares `DiscordRecords` but returns the new subclass `RRADiscordRecords`, which
   implements `ToleranceStopReport`: `getToleranceStopMessage()` holds the sentence RRA logs when
   the 1e-9 tolerance stops the search, or `null`. `TestGuiFinderToleranceStop`.
+- **RRA compares a flat span as zeros (ruling 86).** When one span's SD was below the threshold,
+  or NaN because the span holds NaN or ±Inf, RRA compared both spans raw. Now the flat span is
+  zeros and the other is z-normalized, as in saxpy, jmotif-R and jmotif-sax 2.1.0; other
+  comparisons keep their bits. **Results change** in 5 of 45 test runs. On stdb_308 RePair
+  w60 p4 a4 EXACT, the top discord is 421 (0.1359743676666654), not 3613; 421, 4847, 846, 512
+  and 2745 enter, and 819, 2705, 2774, 1711 and 3117 leave. On TEK14 RePair w60 EXACT, the top
+  discord is the gap at 4993 (0.1719837308775977), not 4309; 4993, 1805, 1647, 1734, 3937 and
+  1876 enter, and 1239, 3275, 1943, 3992, 2604 and 580 leave. On TEK16 EXACT, RePair w60 keeps
+  its top discord, and 3909, 2834, 2305, 4017 and 4765 replace 3921, 4830, 2713, 2806 and 2014.
+  RePair w120 takes 1893 for 654, and Sequitur w60 takes 3850, 2726, 3309, 2975 and 4183 for
+  3341, 2296, 2194, 4205 and 3223. All five runs now match saxpy master on the same intervals,
+  except the gap's rule label (-2 here, -1 in saxpy). The README example and every ecg0606 run
+  are unchanged. `TestRRAFlatSpan`, `TestRRAGolden`.
 
 ### Added
 - **The Options dialog's grammar file, anomalies file and charts folder take effect (ruling 13

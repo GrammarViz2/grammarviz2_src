@@ -21,6 +21,27 @@ master cannot be mistaken for the released jar.
   The new cut tables move no word in these runs; GrammarViz already imputed NaN with the same
   expression, and it does not use EMMA. No GrammarViz test expectation moved.
   `TestJmotifSaxPin`.
+- **RRA neighbours are the intervals outside the exclusion zone (ruling 28).** The random phase
+  skipped every interval that shared a start with a compared same-rule occurrence, so it could
+  miss the nearest neighbour. **Results change:** NN distances go down where that happened,
+  and the ranks with them; the README example is unchanged. `TestRRAExclusionZone`.
+- **RRA reports a grammar-rule interval only when an interval of its length starts outside its
+  exclusion zone (rulings 36 and 47).** Without one, its distance came from resampling a longer
+  or shorter interval. Uncovered gaps are reported as before. With ruling 28, 7 of 15 ecg0606
+  runs change, none in its top discord (the PR lists them); the overlapping pair of GV2-P1-11
+  on ecg0606 Sequitur w120 is gone. jmotif-R 1.4.0 and saxpy 2.2.0 do the same.
+  `TestRRAEligibility`.
+- **RRA rejects a discord count below 1 and caps its registry at the series length (GV2-P1-04).**
+  `-n -1` ended in `Illegal initial capacity: -222`, a large `-n` ran out of memory, and
+  `Integer.MAX_VALUE` overflowed. `series2RRAAnomalies` now throws `IllegalArgumentException:
+  number of discords must be > 0, got -1`. `TestRRADiscordCount`.
+- **The CLI's RRA shuffle is seeded (GV2-P1-12),** so `RRA` and `RRAPRUNED` print the same
+  distance-call counts on every run; the README example shows them. Discords never depended on
+  the shuffle. `TestRRAGolden` pins the README example and one RePair run (GV2-P1-10).
+- **`series2RRAAnomalies` returns `RRADiscordRecords` (ruling 82).** Its
+  `getToleranceStopMessage()` holds the sentence RRA logs when the 1e-9 tolerance stops the
+  search, or `null`, for the GUI's log pane. Callers that assign the result to `DiscordRecords`
+  compile unchanged; code compiled against 3.0.x must be recompiled.
 
 ### Added
 - **The Options dialog's grammar file, anomalies file and charts folder take effect (ruling 13

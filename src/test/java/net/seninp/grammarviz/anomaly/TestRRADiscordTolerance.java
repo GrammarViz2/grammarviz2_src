@@ -2,6 +2,7 @@ package net.seninp.grammarviz.anomaly;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,13 +17,13 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import net.seninp.gi.logic.RuleInterval;
 import net.seninp.jmotif.sax.discord.DiscordRecord;
-import net.seninp.jmotif.sax.discord.DiscordRecords;
 
 /**
  * Ruling 2 (2026-12-05): a best discord whose nearest-neighbour distance is below 1e-9 means the
  * pattern repeats, so RRA reports no discord, or stops and returns the ones found so far, with
  * one INFO log line. Before, RRA stopped only at a distance of exactly 0 and reported the
- * round-off distances of a repeating sine as discords.
+ * round-off distances of a repeating sine as discords. Ruling 82: the result carries the same
+ * sentence, for the GUI's log pane.
  */
 public class TestRRADiscordTolerance {
 
@@ -78,7 +79,7 @@ public class TestRRADiscordTolerance {
     return res;
   }
 
-  private static DiscordRecords rra(double[] series, int count) throws Exception {
+  private static RRADiscordRecords rra(double[] series, int count) throws Exception {
     return RRAImplementation.series2RRAAnomalies(series, count, periods(), 0.01, new Random(0),
         RRAImplementation.DEFAULT_SPAN_CACHE_MB);
   }
@@ -90,30 +91,35 @@ public class TestRRADiscordTolerance {
 
   @Test
   public void aRepeatingSineHasNoDiscord() throws Exception {
-    DiscordRecords discords = rra(sine(false), 3);
+    RRADiscordRecords discords = rra(sine(false), 3);
     assertEquals(discords.toString(), 0, discords.getSize());
     List<String> lines = stopLines();
     assertEquals(1, lines.size());
     assertTrue(lines.get(0), lines.get(0).endsWith(", below the tolerance 1.0E-9; 0 discords found"));
+    assertTrue(discords.isStoppedByTolerance());
+    assertEquals(lines.get(0), discords.getToleranceStopMessage());
   }
 
   @Test
   public void theBumpIsReportedAndTheSearchStopsAfterIt() throws Exception {
-    DiscordRecords discords = rra(sine(true), 3);
+    RRADiscordRecords discords = rra(sine(true), 3);
     assertEquals(discords.toString(), 1, discords.getSize());
     assertEquals(250, discords.get(0).getPosition());
     assertTrue(discords.get(0).getNNDistance() > 0.01);
     List<String> lines = stopLines();
     assertEquals(1, lines.size());
     assertTrue(lines.get(0), lines.get(0).endsWith("; 1 discords found"));
+    assertEquals(lines.get(0), discords.getToleranceStopMessage());
   }
 
   @Test
   public void oneDiscordAskedIsOneFoundWithoutTheLogLine() throws Exception {
-    DiscordRecords discords = rra(sine(true), 1);
+    RRADiscordRecords discords = rra(sine(true), 1);
     assertEquals(1, discords.getSize());
     assertEquals(250, discords.get(0).getPosition());
     assertEquals(0, stopLines().size());
+    assertFalse(discords.isStoppedByTolerance());
+    assertNull(discords.getToleranceStopMessage());
   }
 
   private static DiscordRecord record(double distance) {

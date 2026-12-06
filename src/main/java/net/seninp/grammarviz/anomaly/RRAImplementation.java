@@ -14,7 +14,6 @@ import net.seninp.grammarviz.GrammarVizAnomaly;
 import net.seninp.jmotif.sax.SAXProcessor;
 import net.seninp.jmotif.sax.TSProcessor;
 import net.seninp.jmotif.sax.discord.DiscordRecord;
-import net.seninp.jmotif.sax.discord.DiscordRecords;
 import net.seninp.util.NaNImputation;
 
 /**
@@ -62,7 +61,7 @@ public class RRAImplementation {
    * @return Discords.
    * @throws Exception If error occurs.
    */
-  public static DiscordRecords series2RRAAnomalies(double[] series, int discordCollectionSize,
+  public static RRADiscordRecords series2RRAAnomalies(double[] series, int discordCollectionSize,
       ArrayList<RuleInterval> intervals, double zNormThreshold) throws Exception {
     // Historical behavior: an unseeded RNG drives the phase-2 visit-order shuffle, so the
     // search trajectory (and its distance-call count) varies run-to-run. The reported discords
@@ -85,7 +84,7 @@ public class RRAImplementation {
    * @return the discords collection.
    * @throws Exception if error occurs.
    */
-  public static DiscordRecords series2RRAAnomalies(double[] series, int discordCollectionSize,
+  public static RRADiscordRecords series2RRAAnomalies(double[] series, int discordCollectionSize,
       ArrayList<RuleInterval> intervals, double zNormThreshold, Random rnd) throws Exception {
     return series2RRAAnomalies(series, discordCollectionSize, intervals, zNormThreshold, rnd,
         DEFAULT_SPAN_CACHE_MB);
@@ -103,21 +102,32 @@ public class RRAImplementation {
    * {@link NaNImputation#interpolateNaN(double[])}; the intervals must come from
    * the imputed series.
    *
+   * <p>
+   * A candidate's nearest neighbour is the closest interval, of any rule and length, that starts
+   * outside its exclusion zone {@code [start - length, end)}. A grammar-rule interval is reported
+   * only when an interval of its own length starts outside that zone; an uncovered gap always
+   * can be. After a discord is reported, no candidate that starts in its zone is reported.
+   *
    * @param series the input timeseries.
    * @param discordCollectionSize the number of discords to report.
    * @param intervals the candidate rule intervals.
    * @param zNormThreshold the z-normalization threshold.
    * @param rnd the random source for the visit-order shuffle.
    * @param spanCacheMb the span-cache budget in MiB ({@code >= 0}).
-   * @return the discords collection.
-   * @throws IllegalArgumentException if the budget is negative or NaN, or every value of the
-   *     series is NaN.
+   * @return the discords collection; {@link RRADiscordRecords#getToleranceStopMessage()} gives
+   *     the log sentence when the tolerance stopped the search.
+   * @throws IllegalArgumentException if the discord count is below 1, the budget is negative or
+   *     NaN, or every value of the series is NaN.
    * @throws Exception if error occurs.
    */
-  public static DiscordRecords series2RRAAnomalies(double[] series, int discordCollectionSize,
+  public static RRADiscordRecords series2RRAAnomalies(double[] series, int discordCollectionSize,
       ArrayList<RuleInterval> intervals, double zNormThreshold, Random rnd, double spanCacheMb)
       throws Exception {
 
+    if (discordCollectionSize < 1) {
+      throw new IllegalArgumentException(
+          "number of discords must be > 0, got " + discordCollectionSize);
+    }
     if (!(spanCacheMb >= 0)) {
       throw new IllegalArgumentException(
           "spanCacheMb must be >= 0 (Double.POSITIVE_INFINITY for no cap): " + spanCacheMb);
@@ -130,15 +140,18 @@ public class RRAImplementation {
     series = NaNImputation.interpolateNaN(series);
 
     // resulting discords collection
-    DiscordRecords discords = new DiscordRecords();
+    RRADiscordRecords discords = new RRADiscordRecords();
 
     if (intervals.isEmpty()) {
       return discords;
     }
 
-    // visit registry
-    HashSet<Integer> registry = new HashSet<Integer>(
-        discordCollectionSize * intervals.get(0).getLength() * 2);
+    // visit registry: it holds series positions, so it never needs more than the series length
+    HashSet<Integer> registry = new HashSet<Integer>((int) Math.min(series.length,
+        2L * discordCollectionSize * intervals.get(0).getLength()));
+
+    // rulings 36 and 47: which intervals may be reported
+    boolean[] eligible = eligibleCandidates(intervals);
 
     // z-normalized spans, shared by every discord of this search
     SpanCache spanCache = new SpanCache(series, zNormThreshold, spanCacheMb * 1024 * 1024);
@@ -152,14 +165,17 @@ public class RRAImplementation {
 
       long start = System.currentTimeMillis();
       DiscordRecord bestDiscord = findBestDiscordForIntervals(series, intervals, registry,
-          zNormThreshold, rnd, spanCache);
+          zNormThreshold, rnd, spanCache, eligible);
       long end = System.currentTimeMillis();
 
       // a repeating pattern: the distance is round-off, not a discord
       if (RRAValidation.isBelowTolerance(bestDiscord)) {
-        LOGGER.info("stopping the discord search: the best remaining candidate, at {}, has the NN"
-            + " distance {}, below the tolerance {}; {} discords found", bestDiscord.getPosition(),
-            bestDiscord.getNNDistance(), DISCORD_TOLERANCE, discords.getSize());
+        String stop = "stopping the discord search: the best remaining candidate, at "
+            + bestDiscord.getPosition() + ", has the NN distance " + bestDiscord.getNNDistance()
+            + ", below the tolerance " + DISCORD_TOLERANCE + "; " + discords.getSize()
+            + " discords found";
+        LOGGER.info(stop);
+        discords.setToleranceStopMessage(stop);
         break;
       }
 
@@ -239,12 +255,58 @@ public class RRAImplementation {
     // the spans are PAA-reduced and z-normalized by code that takes NaN as it is
     double[] imputed = NaNImputation.interpolateNaN(series);
     return findBestDiscordForIntervals(imputed, globalIntervals, registry, zNormThreshold, rnd,
-        new SpanCache(imputed, zNormThreshold, DEFAULT_SPAN_CACHE_MB * 1024 * 1024));
+        new SpanCache(imputed, zNormThreshold, DEFAULT_SPAN_CACHE_MB * 1024 * 1024),
+        eligibleCandidates(globalIntervals));
+  }
+
+  /**
+   * Marks the intervals RRA may report (rulings 36 and 47 of 2026-12-06). A grammar-rule interval
+   * (id {@code >= 0}) is eligible only if some interval of its own length starts outside its
+   * exclusion zone {@code [start - length, end)}; otherwise its nearest neighbour would be a
+   * shorter or longer interval resampled to its length, at a distance the resampling made up.
+   * An uncovered gap (negative id) is always eligible. Every interval stays a neighbour of the
+   * others either way. jmotif-R 1.4.0 and saxpy 2.2.0 apply the same rule.
+   *
+   * @param intervals the candidate intervals.
+   * @return one flag per interval, by index.
+   */
+  static boolean[] eligibleCandidates(ArrayList<RuleInterval> intervals) {
+    // per length, the smallest and the largest start
+    HashMap<Integer, int[]> startRange = new HashMap<Integer, int[]>();
+    for (RuleInterval iv : intervals) {
+      int len = iv.getEnd() - iv.getStart();
+      int[] r = startRange.get(len);
+      if (null == r) {
+        startRange.put(len, new int[] { iv.getStart(), iv.getStart() });
+      }
+      else {
+        r[0] = Math.min(r[0], iv.getStart());
+        r[1] = Math.max(r[1], iv.getStart());
+      }
+    }
+    boolean[] eligible = new boolean[intervals.size()];
+    for (int i = 0; i < intervals.size(); i++) {
+      RuleInterval iv = intervals.get(i);
+      if (iv.getId() < 0) {
+        eligible[i] = true;
+        continue;
+      }
+      int len = iv.getEnd() - iv.getStart();
+      int zoneStart = Math.max(0, iv.getStart() - len);
+      int[] r = startRange.get(len);
+      eligible[i] = r[0] < zoneStart || r[1] >= iv.getEnd();
+    }
+    return eligible;
+  }
+
+  /** A key for an interval's start and end. */
+  private static long span(RuleInterval interval) {
+    return ((long) interval.getStart() << 32) | (interval.getEnd() & 0xFFFFFFFFL);
   }
 
   private static DiscordRecord findBestDiscordForIntervals(double[] series,
       ArrayList<RuleInterval> globalIntervals, HashSet<Integer> registry, double zNormThreshold,
-      Random rnd, SpanCache spanCache) throws Exception {
+      Random rnd, SpanCache spanCache, boolean[] eligible) throws Exception {
 
     // prepare the visits array, note that there can't be more points to visit that in a SAX index
     int intervalCount = globalIntervals.size();
@@ -262,7 +324,9 @@ public class RRAImplementation {
     });
 
     Map<Integer, int[]> ruleOccurrenceIndex = buildRuleOccurrenceIndex(globalIntervals);
-    HashSet<Integer> alreadyVisited = new HashSet<Integer>(256);
+    // the (start, end) spans of the same-rule occurrences compared, so the random phase does
+    // not compare them again
+    HashSet<Long> compared = new HashSet<Long>(256);
 
     // init variables
     int bestSoFarPosition = Integer.MIN_VALUE;
@@ -296,6 +360,11 @@ public class RRAImplementation {
         continue;
       }
 
+      // a rule interval with no interval of its length outside its exclusion zone
+      if (!eligible[sortOrder[si]]) {
+        continue;
+      }
+
       int currentPos = currentEntry.getStart();
       String currentRule = String.valueOf(currentEntry.getId());
 
@@ -320,15 +389,11 @@ public class RRAImplementation {
         markEnd = series.length;
       }
 
-      // exclusion band [start−length, end) — neighbor skip uses start-in-set membership
-      alreadyVisited.clear();
-      for (int j = markStart; j < markEnd; j++) {
-        alreadyVisited.add(j);
-      }
-
-      // extract the subsequence & mark visited current substring
-      // double[] currentSubsequence = tp.subseriesByCopy(series, currentEntry.getStart(),
-      // currentEntry.getEnd());
+      // the exclusion zone [start - length, end): an interval that starts in it overlaps the
+      // candidate or lies too close to it, and is not a neighbour. Any other interval is,
+      // whatever its rule or length (ruling 28 of 2026-12-06). Up to 3.0.7 the random phase also
+      // skipped every interval that shared a start with a compared same-rule occurrence.
+      compared.clear();
 
       // so, lets the search begin...
       double nearestNeighborDist = Double.MAX_VALUE;
@@ -339,10 +404,9 @@ public class RRAImplementation {
 
         RuleInterval nextOccurrence = globalIntervals.get(nextOccurrenceIdx);
         int occStart = nextOccurrence.getStart();
-        if (alreadyVisited.contains(occStart)) {
+        if ((occStart >= markStart && occStart < markEnd) || !compared.add(span(nextOccurrence))) {
           continue;
         }
-        alreadyVisited.add(occStart);
 
         // double[] occurrenceSubsequence = extractSubsequence(series, nextOccurrence);
 
@@ -375,7 +439,8 @@ public class RRAImplementation {
           if (!GrammarVizAnomaly.isViableAnomalyCandidate(interval)) {
             continue;
           }
-          if (!alreadyVisited.contains(interval.getStart())) {
+          int start = interval.getStart();
+          if ((start < markStart || start >= markEnd) && !compared.contains(span(interval))) {
             visitArray[cIndex] = j;
             cIndex++;
           }

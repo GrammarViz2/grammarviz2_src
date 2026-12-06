@@ -54,6 +54,10 @@ master cannot be mistaken for the released jar.
 - **SamplerAnomaly is a CLI like the others (GV2-P1-06, ruling 83).** `-d` and `-o` are
   required, `--algorithm SEQUITUR` now builds a Sequitur grammar (it was ignored; the default is
   RePair, as before, so default output is unchanged), and the parameters are printed.
+- **SamplerAnomaly often stops after one discord at its default threshold of 0.5 (ruling 86).**
+  A flat span now compares as zeros. ecg0606's SD is 0.376, so at 0.5 almost every span is
+  flat: at `-w 100 -p 4 -a 4 -n 2` both grammars stop after the same single discord, two flat
+  spans being at distance 0.0. With `--threshold 0.01`, the other CLIs' default, each finds 2.
 - **README:** three CLIs, not two; the `-alg` list includes EXPERIMENT (GV2-P1-16).
 
 ### RRA results and the jmotif-sax 2.1.0 pin

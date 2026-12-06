@@ -479,7 +479,11 @@ public class TestCliErrorLines {
         "Invalid value for --algorithm parameter. Allowed values:[Sequitur, RePair]",
         run(SamplerAnomaly.class, "-d", DATA, "-o", out, "--algorithm", "FOO"));
     assertFiles(dir);
-    String[] common = { "-d", DATA, "-w", "100", "-p", "4", "-a", "4", "-n", "2" };
+    // threshold 0.01: at the sampler's default 0.5 almost every ecg0606 span is flat (the
+    // series SD is 0.376), flat spans compare as zeros (ruling 86), and both grammars stop
+    // after the same one discord
+    String[] common = { "-d", DATA, "-w", "60", "-p", "4", "-a", "4", "-n", "2", "--threshold",
+        "0.01" };
     List<List<String>> outputs = new ArrayList<>();
     for (String alg : new String[] { null, "REPAIR", "SEQUITUR" }) {
       List<String> args = new ArrayList<>(Arrays.asList(common));
@@ -494,7 +498,7 @@ public class TestCliErrorLines {
       assertTrue(String.join("\n", r.stdout),
           r.stdout.contains("  GI algorithm:                " + name));
       assertTrue(String.join("\n", r.stdout),
-          r.stdout.contains("  SAX sliding window size:     100"));
+          r.stdout.contains("  SAX sliding window size:     60"));
       outputs.add(Files.readAllLines(o));
     }
     // the default is RePair, the grammar the sampler always built; before, SEQUITUR gave the

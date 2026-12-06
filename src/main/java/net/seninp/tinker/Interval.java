@@ -69,7 +69,7 @@ public class Interval {
    * Returns true if this interval intersects the specified interval.
    *
    * @param that the other interval
-   * @return <tt>true</tt> if this interval intersects the argument interval; <tt>false</tt>
+   * @return {@code true} if this interval intersects the argument interval; {@code false}
    * otherwise
    */
   public boolean intersects(Interval that) {
@@ -86,7 +86,7 @@ public class Interval {
    * Returns true if this interval contains the specified value.
    *
    * @param x the value
-   * @return <tt>true</tt> if this interval contains the value <tt>x</tt>; <tt>false</tt> otherwise
+   * @return {@code true} if this interval contains the value {@code x}; {@code false} otherwise
    */
   public boolean contains(int x) {
     return (start <= x) && (x <= end);

@@ -238,12 +238,9 @@
             <artifactId>maven-javadoc-plugin</artifactId>
             <version>${maven-javadoc-plugin.version}</version>
             <configuration>
-              <!-- JDK 9+ javadoc (doclint) rejects legacy HTML and out-of-sequence
-                   headings in some legacy sources. Maven Central only requires the
-                   javadoc jar to EXIST, not to be lint-clean, so disable doclint and
-                   don't fail the build on doc warnings. -->
-              <doclint>none</doclint>
-              <failOnError>false</failOnError>
+              <!-- doclint runs with the javadoc tool's defaults, and a doc
+                   error fails the release build. -->
+              <failOnError>true</failOnError>
             </configuration>
             <executions>
               <execution>

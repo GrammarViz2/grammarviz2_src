@@ -36,13 +36,24 @@ public class PeriodicityTableModel extends GrammarvizRulesTableDataModel {
         item[nColumn++] = rule.ruleNumber();
         item[nColumn++] = rule.getOccurrences().size();
         item[nColumn++] = rule.getMeanLength();
-        item[nColumn++] = rule.getPeriod();
-        item[nColumn++] = rule.getPeriodError();
+        item[nColumn++] = blankIfNaN(rule.getPeriod());
+        item[nColumn++] = blankIfNaN(rule.getPeriodError());
         rows.add(item);
       }
     }
 
     fireTableDataChanged();
+  }
+
+  /**
+   * A rule with one occurrence has no period (NaN). The table shows it as a blank cell, which
+   * the Double renderer and the row sorter handle (null sorts first), rather than as "NaN".
+   *
+   * @param value the period or period error.
+   * @return the value, or null for NaN.
+   */
+  static Double blankIfNaN(double value) {
+    return Double.isNaN(value) ? null : value;
   }
 
   /*

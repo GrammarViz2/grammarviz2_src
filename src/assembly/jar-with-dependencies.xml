@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- The stock jar-with-dependencies descriptor plus logback.xml. The configuration goes only
      into the self-contained jar; the library jar published to Maven Central carries none, so
-     applications that depend on it keep their own logging setup. -->
+     applications that depend on it keep their own logging setup.
+     Two kinds of dependency file are left out, as in GI. A simplelogger.properties configures
+     SLF4J's SimpleLogger, which the jar does not contain; jmotif-sax 2.0.3 shipped one, 2.1.0
+     ships none, and the exclude keeps any later copy out. Logback's module-info.class (and
+     SLF4J's under META-INF/versions/9) would make the jar declare itself the module
+     ch.qos.logback.classic on a module path; the GUI and the CLIs run from the class path. -->
 <assembly xmlns="http://maven.apache.org/ASSEMBLY/2.2.0"
           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
           xsi:schemaLocation="http://maven.apache.org/ASSEMBLY/2.2.0 https://maven.apache.org/xsd/assembly-2.2.0.xsd">
@@ -15,6 +20,13 @@
       <outputDirectory>/</outputDirectory>
       <useProjectArtifact>true</useProjectArtifact>
       <unpack>true</unpack>
+      <unpackOptions>
+        <excludes>
+          <exclude>simplelogger.properties</exclude>
+          <exclude>module-info.class</exclude>
+          <exclude>META-INF/versions/*/module-info.class</exclude>
+        </excludes>
+      </unpackOptions>
       <scope>runtime</scope>
     </dependencySet>
   </dependencySets>

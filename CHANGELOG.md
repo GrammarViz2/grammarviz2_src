@@ -129,8 +129,8 @@ master cannot be mistaken for the released jar.
   are unchanged. `TestRRAFlatSpan`, `TestRRAGolden`.
 
 ### RRA results and the jmotif-gi 2.2.0 pin
-- **jmotif-gi 2.1.1 → 2.2.0.** GI 2.2.0 changes RePair (intervals, yields, tie order, as
-  saxpy), Sequitur occurrences, R0 and rule pruning, so RRA results move:
+- **jmotif-gi 2.1.1 → 2.2.0.** GI 2.2.0 changes RePair intervals and yields, RePair's tie order
+  (now saxpy's), Sequitur occurrences, R0 and rule pruning, so RRA results move:
   - The README example (Sequitur, `-w 100 -p 5 -a 5 --strategy NONE`) finds the same five
     discords at the same distances; the distance-call counts change (430: 14310 → 14944).
   - RRAPRUNED with the same parameters no longer reports a discord at position 0 (rule 255,
@@ -142,9 +142,20 @@ master cannot be mistaken for the released jar.
   - Under `EXACT` and `MINDIST` GrammarViz's RePair results now differ from saxpy 2.2.0's: GI
     2.2.0 ends an occurrence after every window its words stand for (GI-2), saxpy after the
     first window of its last word. On stdb_308_0 the 983 candidate intervals have the same
-    starts and 720 end 1 to 5 points later; saxpy still reports 421 first.
+    starts and 720 end 1 to 17 points later (627 by 1 to 5, 93 by 6 to 17); saxpy still reports
+    421 first.
   - The rule pruner on ECG 0606 (Sequitur w100 p5 a4 `EXACT`) keeps 5 rules covering 2296 of
     2299 points; 2.1.1 kept 8 covering all.
+  - `TS2SequiturGrammar` output: the R0 block lists `subsequences starts: [0]` and
+    `subsequences lengths: [n]` (ruling 71), and Sequitur rules list every position where they
+    appear in the parse tree, copies inside other rules included (GI ruling 23).
+- **R0 is not a motif (GI3-01).** The GUI's rule density and the motif list behind Cluster rules
+  took in R0, the start rule, whose interval is the whole series: Sequitur under GI 2.1.1 too,
+  RePair from GI 2.2.0 (ruling 71). They now skip it, as the chart panel and RRA do. On ECG 0606
+  (w100 p4 a4 `EXACT`, Cluster rules with its defaults) RePair gives 6 classes, the largest 186
+  (before: 7, the largest 2300), and Sequitur 6, the largest 182 (before, with GI 2.1.1 and
+  2.2.0 alike: 7, the largest 2300). The density drops by one at every point.
+  `TestR0NotAMotif`.
 - **No Logback exclusion.** GI 2.2.0 declares Logback optional, as GrammarViz does, so the
   exclusion on jmotif-gi and its test are gone. Neither jmotif-gi 2.2.0 nor jmotif-sax 2.1.0
   ships a `simplelogger.properties`; the assembly still excludes one.

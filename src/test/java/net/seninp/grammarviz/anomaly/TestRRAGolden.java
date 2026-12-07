@@ -147,7 +147,8 @@ public class TestRRAGolden {
    * Under jmotif-gi 2.1.1 the top discord was 421 and all ten rows matched saxpy's on the same
    * intervals. jmotif-gi 2.2.0 (GI-2) ends an EXACT occurrence after every window its words stand
    * for; saxpy 2.2.0 still ends it after the first window of its last word. The 983 intervals
-   * have the same starts and rules, 720 end 1 to 5 points later, and the top discord is 2753;
+   * have the same starts and rules, 720 end 1 to 17 points later (627 by 1 to 5, 93 by 6 to 17),
+   * and the top discord is 2753;
    * saxpy 2.2.0 reports 421 first (0.1359743676666654).
    */
   @Test(timeout = 120000)

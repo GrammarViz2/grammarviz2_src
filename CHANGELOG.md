@@ -3,6 +3,11 @@
 All notable changes to GrammarViz2 are documented here.
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+Master builds as `3.1.1-SNAPSHOT` until the next release, so a local `mvn install` of
+master cannot be mistaken for the released jar.
+
 ## [3.1.0] — 2026-12-07
 
 Compared with 3.0.7. Audit evidence, with numbers and reproductions, is in

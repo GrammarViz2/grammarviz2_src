@@ -128,6 +128,27 @@ master cannot be mistaken for the released jar.
   except the gap's rule label (-2 here, -1 in saxpy). The README example and every ecg0606 run
   are unchanged. `TestRRAFlatSpan`, `TestRRAGolden`.
 
+### RRA results and the jmotif-gi 2.2.0 pin
+- **jmotif-gi 2.1.1 → 2.2.0.** GI 2.2.0 changes RePair (intervals, yields, tie order, as
+  saxpy), Sequitur occurrences, R0 and rule pruning, so RRA results move:
+  - The README example (Sequitur, `-w 100 -p 5 -a 5 --strategy NONE`) finds the same five
+    discords at the same distances; the distance-call counts change (430: 14310 → 14944).
+  - RRAPRUNED with the same parameters no longer reports a discord at position 0 (rule 255,
+    0.0454); GI 2.2.0 drops the false position-0 intervals. Its first discord is now 441.
+  - RePair on ECG 0606 (w100 p4 a4): with `NONE`, all ten discords equal saxpy 2.2.0's bit for
+    bit; under 2.1.1 the fifth and sixth tied (160 and 1781), and that tie is gone. With
+    `EXACT`, the discords change (first 381 → 383).
+  - RePair on stdb_308_0 (w60 p4 a4 `EXACT`): the first discord is 2753, not 421.
+  - Under `EXACT` and `MINDIST` GrammarViz's RePair results now differ from saxpy 2.2.0's: GI
+    2.2.0 ends an occurrence after every window its words stand for (GI-2), saxpy after the
+    first window of its last word. On stdb_308_0 the 983 candidate intervals have the same
+    starts and 720 end 1 to 5 points later; saxpy still reports 421 first.
+  - The rule pruner on ECG 0606 (Sequitur w100 p5 a4 `EXACT`) keeps 5 rules covering 2296 of
+    2299 points; 2.1.1 kept 8 covering all.
+- **No Logback exclusion.** GI 2.2.0 declares Logback optional, as GrammarViz does, so the
+  exclusion on jmotif-gi and its test are gone. Neither jmotif-gi 2.2.0 nor jmotif-sax 2.1.0
+  ships a `simplelogger.properties`; the assembly still excludes one.
+
 ### Added
 - **The Options dialog's grammar file, anomalies file and charts folder take effect (ruling 13
   of 2026-12-05).** The three settings have been in the dialog since the GUI's user session was
@@ -488,8 +509,8 @@ master cannot be mistaken for the released jar.
 - **Library users no longer inherit Logback (GV-10).** `logback-classic` reached every project
   that depends on `net.seninp:grammarviz2`, from GrammarViz's own runtime dependency (since
   3.0.1; compile scope before) and from jmotif-gi 2.1.1's. A consumer with its own SLF4J
-  provider got two, and SLF4J picked one. Logback is now an optional dependency, and the one
-  jmotif-gi brings is excluded. The CLIs, the GUI and the self-contained jar still log INFO
+  provider got two, and SLF4J picked one. Logback is now an optional dependency, and jmotif-gi
+  2.2.0 declares its own optional too, so no exclusion is needed. The CLIs, the GUI and the self-contained jar still log INFO
   through Logback. A project that relied on the transitive Logback must add it itself.
 
 ## [3.0.7] — 2026-12-04

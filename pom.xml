@@ -73,15 +73,7 @@
     <dependency>
       <groupId>net.seninp</groupId>
       <artifactId>jmotif-gi</artifactId>
-      <version>2.1.1</version>
-      <exclusions>
-        <!-- jmotif-gi 2.1.1 declares logback-classic with runtime scope; without this exclusion
-             it reaches consumers through grammarviz2 even though our own is optional -->
-        <exclusion>
-          <groupId>ch.qos.logback</groupId>
-          <artifactId>logback-classic</artifactId>
-        </exclusion>
-      </exclusions>
+      <version>2.2.0</version>
     </dependency>
   </dependencies>
 

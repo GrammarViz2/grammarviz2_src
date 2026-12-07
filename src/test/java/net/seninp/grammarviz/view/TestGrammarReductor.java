@@ -176,14 +176,15 @@ public class TestGrammarReductor {
       assertEquals(p.getCoverage(), q.getCoverage(), DELTA);
     }
 
-    // golden/characterization values (observed under jmotif-gi 2.0.0; window 100, paa 5,
-    // alphabet 4, EXACT, norm 0.01 on ecg0606_1.csv). A change here flags an algorithm shift.
+    // golden/characterization values (window 100, paa 5, alphabet 4, EXACT, norm 0.01 on
+    // ecg0606_1.csv). A change here flags an algorithm shift. jmotif-gi 2.2.0 keeps 5 rules
+    // (R0 R1 R6 R16 R63) covering 2296 of 2299 points; 2.0.0 to 2.1.1 kept 8 covering all.
     SampledPoint seq = new RulePruner(ts).sample(100, 5, 4, GIAlgorithm.SEQUITUR,
         NumerosityReductionStrategy.EXACT, 0.01);
     assertEquals(70, seq.getGrammarRules());
-    assertEquals(8, seq.getPrunedRules());
-    assertEquals(1.0, seq.getCoverage(), DELTA);
-    assertEquals(8.0 / 70.0, seq.getReduction(), DELTA);
+    assertEquals(5, seq.getPrunedRules());
+    assertEquals(2296.0 / 2299.0, seq.getCoverage(), DELTA);
+    assertEquals(5.0 / 70.0, seq.getReduction(), DELTA);
   }
 
   // ---- fixtures ----

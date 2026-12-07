@@ -391,6 +391,9 @@ public class GrammarVizChartData implements GrammarVizListener {
     // get all the rules and populate the occurrence density; iterate the records, not 0..size-1:
     // a pruned grammar keeps the original rule numbers, so its numbers have gaps
     for (GrammarRuleRecord ruleRec : this.grammarRules) {
+      if (0 == ruleRec.ruleNumber()) { // skip R0, the start rule: its interval is the whole series
+        continue;
+      }
       ArrayList<RuleInterval> arrPos = ruleRec.getRuleIntervals();
       for (RuleInterval saxPos : arrPos) {
         int start = saxPos.getStart();
@@ -850,6 +853,9 @@ public class GrammarVizChartData implements GrammarVizListener {
 
     // iterate over all rules; a pruned grammar keeps the original rule numbers, which have gaps
     for (GrammarRuleRecord ruleRec : this.grammarRules) {
+      if (0 == ruleRec.ruleNumber()) { // skip R0, the start rule: it is not a repeated pattern
+        continue;
+      }
 
       // iterate over all segments/motifs/sub-sequences which correspond to the rule
       ArrayList<RuleInterval> arrPos = ruleRec.getRuleIntervals();

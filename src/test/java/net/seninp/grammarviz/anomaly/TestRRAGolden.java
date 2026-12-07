@@ -32,29 +32,29 @@ public class TestRRAGolden {
 
   /** The README example: -alg RRA -w 100 -p 5 -a 5 --strategy NONE, Sequitur, 5 discords. */
   private static final List<String> README = Arrays.asList(
-      "discord #0 \"pos,calls,len,rule 430 14310 101 68\", at 430 distance to closest neighbor:"
+      "discord #0 \"pos,calls,len,rule 430 14944 101 68\", at 430 distance to closest neighbor:"
           + " 0.06262134977715346",
-      "discord #1 \"pos,calls,len,rule 316 11074 101 54\", at 316 distance to closest neighbor:"
+      "discord #1 \"pos,calls,len,rule 316 10108 101 54\", at 316 distance to closest neighbor:"
           + " 0.03448338808656916",
-      "discord #2 \"pos,calls,len,rule 24 12552 101 5\", at 24 distance to closest neighbor:"
+      "discord #2 \"pos,calls,len,rule 24 11800 101 5\", at 24 distance to closest neighbor:"
           + " 0.03219813103166307",
-      "discord #3 \"pos,calls,len,rule 2082 17998 101 144\", at 2082 distance to closest neighbor:"
+      "discord #3 \"pos,calls,len,rule 2082 18503 101 144\", at 2082 distance to closest neighbor:"
           + " 0.030021038948174848",
-      "discord #4 \"pos,calls,len,rule 1498 24041 101 184\", at 1498 distance to closest neighbor:"
+      "discord #4 \"pos,calls,len,rule 1498 23040 101 184\", at 1498 distance to closest neighbor:"
           + " 0.021162714061274852");
 
   /** RRAPRUNED with the README's parameters, Sequitur, 5 discords. */
   private static final List<String> PRUNED = Arrays.asList(
-      "discord #0 \"pos,calls,len,rule 0 173 105 255\", at 0 distance to closest neighbor:"
-          + " 0.04544246531753233",
-      "discord #1 \"pos,calls,len,rule 379 464 102 63\", at 379 distance to closest neighbor:"
-          + " 0.040467202902236696",
-      "discord #2 \"pos,calls,len,rule 2049 505 101 229\", at 2049 distance to closest neighbor:"
+      "discord #0 \"pos,calls,len,rule 441 530 101 229\", at 441 distance to closest neighbor:"
+          + " 0.03359643561206825",
+      "discord #1 \"pos,calls,len,rule 293 482 101 48\", at 293 distance to closest neighbor:"
+          + " 0.02543227732761008",
+      "discord #2 \"pos,calls,len,rule 2049 598 101 229\", at 2049 distance to closest neighbor:"
           + " 0.017677187276701534",
-      "discord #3 \"pos,calls,len,rule 1167 373 101 229\", at 1167 distance to closest neighbor:"
-          + " 0.013225347270312436",
-      "discord #4 \"pos,calls,len,rule 2192 332 101 229\", at 2192 distance to closest neighbor:"
-          + " 0.012148379933732547");
+      "discord #3 \"pos,calls,len,rule 2192 694 101 229\", at 2192 distance to closest neighbor:"
+          + " 0.014292334249311936",
+      "discord #4 \"pos,calls,len,rule 1167 657 101 229\", at 1167 distance to closest neighbor:"
+          + " 0.013225347270312436");
 
   @Test(timeout = 120000)
   public void theReadmeExample() throws Exception {
@@ -109,13 +109,16 @@ public class TestRRAGolden {
 
   @Test
   public void repairWithTiesOnEcg0606() throws Exception {
-    // position, length, rule, distance; #4 and #5 tie
+    // position, length, rule, distance. jmotif-gi 2.2.0: all ten rows equal saxpy 2.2.0's
+    // find_discords_rra(w 100, p 4, a 4, "none", 10 discords) bit for bit. Under jmotif-gi 2.1.1
+    // 160 and 1781 tied at 0.020519238599730056 (rule 167); 2.2.0's RePair has no such tie here,
+    // so this run no longer pins the tie rule.
     assertDiscords(repair(NumerosityReductionStrategy.NONE), new Object[][] {
-        { 431, 101, 103, 0.052737154374302236 }, { 318, 101, 31, 0.03580604109500246 },
+        { 431, 101, 96, 0.052737154374302236 }, { 318, 101, 31, 0.03580604109500246 },
         { 18, 101, 21, 0.025530495786629904 }, { 1197, 101, 9, 0.023365582097876616 },
-        { 160, 113, 167, 0.020519238599730056 }, { 1781, 113, 167, 0.020519238599730056 },
-        { 2077, 101, 22, 0.018310242917070247 }, { 905, 103, 59, 0.017619618033361897 },
-        { 1052, 101, 31, 0.016745973956589617 }, { 617, 101, 22, 0.015828644634250093 } });
+        { 2094, 114, 194, 0.02040900565306717 }, { 905, 103, 57, 0.017619618033361897 },
+        { 1052, 101, 31, 0.016745973956589617 }, { 617, 101, 22, 0.015828644634250093 },
+        { 1937, 101, 22, 0.015643171287851594 }, { 1331, 101, 30, 0.015220857889727827 } });
   }
 
   /** RePair w100 p4 a4 on ecg0606, 10 discords. */
@@ -130,33 +133,37 @@ public class TestRRAGolden {
   public void repairOnEcg0606() throws Exception {
     DiscordRecords d = repair(NumerosityReductionStrategy.EXACT);
     // position, length, rule, distance
-    Object[][] expected = { { 381, 113, 59, 0.09290473408690869 },
-        { 656, 103, 3, 0.040323237239782844 }, { 14, 104, 63, 0.03568341568598034 },
-        { 2190, 108, 57, 0.03541224557254605 }, { 1207, 116, 4, 0.03304647451462705 },
-        { 1758, 133, 47, 0.03081117477463239 }, { 2047, 124, 46, 0.01957465664735825 },
-        { 1922, 113, 42, 0.01957408472806408 }, { 1040, 101, 63, 0.017434938249122737 },
-        { 137, 118, 23, 0.014455028983064387 } };
+    Object[][] expected = { { 383, 111, 11, 0.09143446232181333 },
+        { 670, 114, 55, 0.055227834266570415 }, { 26, 102, 35, 0.027014690173843815 },
+        { 1635, 102, 23, 0.022499398386851617 }, { 2192, 107, 3, 0.021601499020180593 },
+        { 160, 113, 26, 0.020519238599730056 }, { 1940, 110, 27, 0.01967505021058352 },
+        { 1045, 106, 20, 0.019352744812591815 }, { 2082, 111, 27, 0.018577118725848694 },
+        { 1190, 105, 50, 0.017368418031178404 } };
     assertDiscords(d, expected);
   }
 
   /**
-   * Ruling 86: RePair w60 p4 a4 EXACT on stdb_308_0, 10 discords. A flat span compares as zeros,
-   * so the top discord is 421, as in saxpy master on the same intervals; all ten rows match
-   * saxpy's bit for bit. Compared raw, the gap [0,7) was 421's nearest neighbour and 3613 led.
+   * Ruling 86: RePair w60 p4 a4 EXACT on stdb_308_0, 10 discords; flat spans compare as zeros.
+   * Under jmotif-gi 2.1.1 the top discord was 421 and all ten rows matched saxpy's on the same
+   * intervals. jmotif-gi 2.2.0 (GI-2) ends an EXACT occurrence after every window its words stand
+   * for; saxpy 2.2.0 still ends it after the first window of its last word. The 983 intervals
+   * have the same starts and rules, 720 end 1 to 17 points later (627 by 1 to 5, 93 by 6 to 17),
+   * and the top discord is 2753;
+   * saxpy 2.2.0 reports 421 first (0.1359743676666654).
    */
   @Test(timeout = 120000)
-  public void repairOnStdb308MatchesSaxpy() throws Exception {
+  public void repairOnStdb308() throws Exception {
     double[] series = RRATestSupport.loadSeries("data/stdb_308_0.txt", 0);
     DiscordRecords d = RRATestSupport.runRRA(series, RRATestSupport.inferGrammar(
         GIAlgorithm.REPAIR, series, 60, 4, 4, NumerosityReductionStrategy.EXACT, 0.01), 4, 10,
         0.01);
     // position, length, rule, distance
-    Object[][] expected = { { 421, 61, 45, 0.1359743676666654 },
-        { 3613, 63, 53, 0.13539318015067647 }, { 4774, 62, 113, 0.1326584460963433 },
-        { 4349, 62, 20, 0.1324030789015764 }, { 4847, 63, 155, 0.13167102963103128 },
-        { 846, 61, 8, 0.13163883029641757 }, { 1300, 61, 20, 0.13160616252385546 },
-        { 512, 61, 36, 0.13079944448642902 }, { 75, 74, 166, 0.13074718518417158 },
-        { 2745, 61, 26, 0.1306823609366043 } };
+    Object[][] expected = { { 2753, 66, 49, 0.1348347577742852 },
+        { 418, 62, 39, 0.13358983071130556 }, { 819, 61, 139, 0.13334307388578012 },
+        { 75, 75, 118, 0.13221976659509133 }, { 1300, 62, 18, 0.13114949789169528 },
+        { 5171, 77, 4, 0.1308442432783334 }, { 503, 64, 4, 0.1306928668968389 },
+        { 4358, 62, 22, 0.12997746146359632 }, { 4802, 62, 1, 0.12852059985690034 },
+        { 1979, 72, 165, 0.1273171056361754 } };
     assertDiscords(d, expected);
   }
 

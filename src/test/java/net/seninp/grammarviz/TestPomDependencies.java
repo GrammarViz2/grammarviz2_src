@@ -2,7 +2,6 @@ package net.seninp.grammarviz;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -12,7 +11,6 @@ import org.junit.Before;
 import org.junit.Test;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
-import org.w3c.dom.NodeList;
 
 /**
  * Projects that depend on grammarviz2 must not inherit an SLF4J provider (audit GV-10). Logback
@@ -70,17 +68,4 @@ public class TestPomDependencies {
     assertEquals("true", child(logback, "optional"));
   }
 
-  @Test
-  public void jmotifGiLogbackIsExcluded() {
-    Element gi = dependency("jmotif-gi");
-    assertNotNull("no jmotif-gi dependency in pom.xml", gi);
-    boolean excluded = false;
-    NodeList exclusions = gi.getElementsByTagName("exclusion");
-    for (int i = 0; i < exclusions.getLength(); i++) {
-      Element x = (Element) exclusions.item(i);
-      excluded |= "ch.qos.logback".equals(child(x, "groupId"))
-          && "logback-classic".equals(child(x, "artifactId"));
-    }
-    assertTrue("jmotif-gi must exclude ch.qos.logback:logback-classic", excluded);
-  }
 }

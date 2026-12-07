@@ -80,7 +80,7 @@
 
   <groupId>net.seninp</groupId>
   <artifactId>grammarviz2</artifactId>
-  <version>3.0.8-SNAPSHOT</version>
+  <version>3.1.0</version>
   <packaging>jar</packaging>
 
   <name>GrammarViz2</name>

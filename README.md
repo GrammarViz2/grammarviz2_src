@@ -17,8 +17,8 @@ tutorials.
 
 ## Install
 
-The self-contained jar, `grammarviz2-3.0.7-jar-with-dependencies.jar`, is attached to the
-[3.0.7 release](https://github.com/GrammarViz2/grammarviz2_src/releases/tag/v3.0.7). To use
+The self-contained jar, `grammarviz2-3.1.0-jar-with-dependencies.jar`, is attached to the
+[3.1.0 release](https://github.com/GrammarViz2/grammarviz2_src/releases/tag/v3.1.0). To use
 GrammarViz as a library, add it from Maven Central (also on
 [GitHub Packages](https://github.com/GrammarViz2/grammarviz2_src/packages)):
 
@@ -26,11 +26,11 @@ GrammarViz as a library, add it from Maven Central (also on
 <dependency>
   <groupId>net.seninp</groupId>
   <artifactId>grammarviz2</artifactId>
-  <version>3.0.7</version>
+  <version>3.1.0</version>
 </dependency>
 ```
 
-Gradle: `implementation("net.seninp:grammarviz2:3.0.7")`
+Gradle: `implementation("net.seninp:grammarviz2:3.1.0")`
 
 ## In a nutshell
 
@@ -85,7 +85,7 @@ $ mvn -Psingle package
 ...
 [INFO] Results:
 [INFO]
-[INFO] Tests run: 104, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 261, Failures: 0, Errors: 0, Skipped: 0
 ...
 [INFO] --- maven-assembly-plugin:3.8.0:single (make-assembly) @ grammarviz2 ---
 [INFO] Building jar: target/grammarviz2-<version>-jar-with-dependencies.jar
@@ -149,12 +149,12 @@ are identical for every setting; only time and memory change. RRA search time wi
 <!-- span-budget:start -->
 | `--span_cache_mb` | stdb_308 (n = 5,400) | dutch_power (n = 35,040) |
 |---|---:|---:|
-| 0 (off) | 0.089 s | 0.46 s |
-| 16 | 0.030 s | 0.33 s |
-| 64 | 0.029 s | 0.21 s |
-| 256 (default) | 0.029 s | 0.21 s |
+| 0 (off) | 0.072 s | 0.63 s |
+| 16 | 0.057 s | 0.49 s |
+| 64 | 0.054 s | 0.26 s |
+| 256 (default) | 0.053 s | 0.25 s |
 
-_Generated 2026-12-04 14:37 UTC by `java -cp target/grammarviz2-<version>-jar-with-dependencies.jar scripts/SpanBudget.java --update-readme` (GrammarViz 3.0.8-SNAPSHOT (0a99829), Java 21.0.13.1, AMD Ryzen 9 5950X 16-Core Processor; best of 5)._
+_Generated 2026-12-07 09:41 UTC by `java -cp target/grammarviz2-<version>-jar-with-dependencies.jar scripts/SpanBudget.java --update-readme` (GrammarViz 3.1.0 (f03e354), Java 21.0.13.1, AMD Ryzen 9 5950X 16-Core Processor; best of 5)._
 <!-- span-budget:end -->
 
 `net.seninp.grammarviz.cli.TS2SequiturGrammar` writes the Sequitur grammar of a series to a
@@ -195,15 +195,18 @@ search) are checked against the R and Python implementations in
 
 ## What's new
 
-3.0.7 (2026-12-04), a bug-fix release:
+3.1.0 (2026-12-07):
 
-- **CLI:** RRA with RePair exits after printing its discords (it used to hang), `-o` accepts
-  an absolute prefix, and `-h` or no arguments print the usage text instead of throwing.
-- **RePair** is spelled the same in the GUI, the CLI usage text and jmotif-gi 2.2.0.
-- The 1.6 MB `density_curve.txt` that shipped in the 3.0.6 source is gone.
+- **Results change:** jmotif-gi 2.2.0 and jmotif-sax 2.1.0; RRA compares flat spans as zeros
+  and stops below a 1e-9 distance; NaN values are imputed; RRASAMPLED and EXPERIMENT grids
+  include their maxima. Most RRA results differ from 3.0.7; the README example keeps its five
+  discords.
+- **Now an error:** infinite values, out-of-range option values with any algorithm, unknown
+  options and no arguments, each with one `Error:` line and no stack trace.
+- **GUI:** the About dialog shows its text, the Options dialog's output files take effect, and
+  the periodicity tab shows each rule's period.
 
-3.0.6 (2026-12-03) added the parameter-guess progress bar and explanation in the GUI, and the
-RRA span cache (2.1–2.5× faster searches, `--span_cache_mb`).
+3.0.7 (2026-12-04) fixed RRA with RePair, which did not exit, and the CLIs' `-o` and `-h`.
 
 [CHANGELOG.md](CHANGELOG.md) lists every release since 3.0.0.
 

@@ -10,7 +10,8 @@ import net.seninp.grammarviz.cli.UnknownArgumentValidator;
 import net.seninp.jmotif.sax.NumerosityReductionStrategy;
 
 /**
- * Parameters accepted by the bitmap printer and their default values.
+ * Parameters accepted by {@link SamplerAnomaly}, which finds RRA discords with one set of SAX
+ * parameters, and their default values.
  * 
  * @author psenin
  * 

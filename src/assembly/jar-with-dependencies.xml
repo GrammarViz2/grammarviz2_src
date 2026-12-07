@@ -35,5 +35,11 @@
       <source>src/assembly/logback.xml</source>
       <outputDirectory>/</outputDirectory>
     </file>
+    <!-- GrammarViz's own license as META-INF/LICENSE (ruling 91). Without this entry the
+         dependencies' META-INF/LICENSE (jmotif-sax's copy) took the place of the project's. -->
+    <file>
+      <source>LICENSE</source>
+      <outputDirectory>META-INF</outputDirectory>
+    </file>
   </files>
 </assembly>

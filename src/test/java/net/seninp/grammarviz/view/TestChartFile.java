@@ -2,6 +2,7 @@ package net.seninp.grammarviz.view;
 
 import static org.junit.Assert.assertEquals;
 import java.io.File;
+import java.time.LocalDateTime;
 import org.junit.Test;
 
 /**
@@ -24,5 +25,14 @@ public class TestChartFile {
     assertEquals(new File("a.png"), GrammarvizChartPanel.chartFile(null, "a.png"));
     assertEquals(new File("a.png"), GrammarvizChartPanel.chartFile("", "a.png"));
     assertEquals(new File("a.png"), GrammarvizChartPanel.chartFile("  ", "a.png"));
+  }
+
+  @Test
+  public void chartNamesUseA24HourClock() {
+    // 01:00 and 13:00 gave the same name with the 12-hour "hh"
+    assertEquals("20261207010000000.png",
+        GrammarvizChartPanel.chartFileName(LocalDateTime.of(2026, 12, 7, 1, 0)));
+    assertEquals("20261207130000000.png",
+        GrammarvizChartPanel.chartFileName(LocalDateTime.of(2026, 12, 7, 13, 0)));
   }
 }

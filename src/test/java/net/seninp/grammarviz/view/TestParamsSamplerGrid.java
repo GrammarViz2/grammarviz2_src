@@ -112,6 +112,22 @@ public class TestParamsSamplerGrid {
     assertEquals(6, res.size());
   }
 
+  @Test
+  public void aRangeWhoseMinEqualsItsMaxCountsOneValue() throws Exception {
+    // V11: window 30..30 and alphabet 4..4 are one value each, PAA 2, 5, ..., 29 is ten;
+    // valuesInRange's "max < min" written as "max <= min" counted 0 points and a total of 0
+    int[] boundaries = new int[] { 30, 30, 1, 2, 40, 3, 4, 4, 1 };
+    assertEquals(10, GrammarvizParamsSampler.countGridPoints(boundaries, 30));
+    final ArrayList<int[]> calls = new ArrayList<int[]>();
+    ArrayList<SampledPoint> res = new ArrayList<SampledPoint>();
+    GrammarvizParamsSampler.sampleGrid(new RulePruner(ts), boundaries, 30, GIAlgorithm.SEQUITUR,
+        NumerosityReductionStrategy.EXACT, 0.01, res,
+        (done, total) -> calls.add(new int[] { done, total }));
+    assertEquals(10, calls.size());
+    assertEquals(10, calls.get(9)[0]);
+    assertEquals(10, calls.get(9)[1]);
+  }
+
   /**
    * Runs {@code task} on a daemon thread and returns its result, or fails if it does not finish
    * in 10 s (an int loop counter that wraps round past Integer.MAX_VALUE never finishes).

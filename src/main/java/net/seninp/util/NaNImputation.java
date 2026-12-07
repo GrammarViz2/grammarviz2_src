@@ -5,9 +5,9 @@ package net.seninp.util;
  * jmotif-R and saxpy share.
  *
  * <p>
- * A local copy: jmotif-sax 2.0.3, the version GrammarViz pins, has no such method. Replace it by
- * {@code net.seninp.jmotif.sax.TSProcessor.interpolateNaN} when GrammarViz pins the jmotif-sax
- * release that adds it (jMotif/SAX#52); the arithmetic and the message are the same.
+ * A local copy of {@code net.seninp.jmotif.sax.TSProcessor.interpolateNaN} (jMotif/SAX#52), which
+ * jmotif-sax 2.1.0, the version GrammarViz pins, has: the two give the same values and the same
+ * messages. Calling the library instead needs a test that the messages stay the same.
  */
 public final class NaNImputation {
 

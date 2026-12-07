@@ -2,7 +2,10 @@ package net.seninp.grammarviz;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.beust.jcommander.IValueValidator;
 import com.beust.jcommander.Parameter;
+import com.beust.jcommander.ParameterException;
+import com.beust.jcommander.converters.DoubleConverter;
 import net.seninp.gi.GIAlgorithm;
 import net.seninp.grammarviz.anomaly.AnomalyAlgorithm;
 import net.seninp.grammarviz.cli.NormalizationThresholdValidator;
@@ -81,13 +84,64 @@ public class GrammarVizAnomalyParameters {
   // sub-sampling parameter
   //
   @Parameter(names = {
-      "--subsample" }, description = "RRASAMPLED subsampling fraction (0.0 - 1.0) for longer time series")
+      "--subsample" }, description = "RRASAMPLED subsampling fraction (0.0 - 1.0) for longer time series",
+      converter = SubsampleFraction.class)
   public static Double SUBSAMPLING_FRACTION = Double.NaN;
 
   // grid boundaries for discretization parameters
   //
   @Parameter(names = { "--bounds",
-      "-b" }, description = "RRASAMPLED grid boundaries (Wmin Wmax Wstep Pmin Pmax Pstep Amin Amax Astep)")
+      "-b" }, description = "RRASAMPLED grid boundaries (Wmin Wmax Wstep Pmin Pmax Pstep Amin Amax Astep)",
+      validateValueWith = GridBoundaries.class)
   public static String GRID_BOUNDARIES = "10 100 10 10 50 10 2 12 2";
+
+  /**
+   * Checks {@code -b} while parsing, for every algorithm, as {@code -w}, {@code -p} and
+   * {@code -a} are checked (ruling 88), with {@link GrammarVizAnomaly#toBoundaries(String)}'s
+   * messages. Whether the grid fits the series is checked once the series is read.
+   */
+  public static final class GridBoundaries implements IValueValidator<String> {
+    @Override
+    public void validate(String name, String value) throws ParameterException {
+      try {
+        GrammarVizAnomaly.toBoundaries(value);
+      }
+      catch (IllegalArgumentException e) {
+        throw new ParameterException(e.getMessage());
+      }
+    }
+  }
+
+  /**
+   * Parses {@code --subsample} and checks it while parsing, for every algorithm (ruling 88): a
+   * fraction in (0, 1]. A converter, not a validator: JCommander validates the default value too,
+   * and the default NaN means "not set", while a NaN typed on the command line is refused.
+   */
+  public static final class SubsampleFraction extends DoubleConverter {
+
+    /**
+     * Creates the converter; JCommander passes the option name.
+     *
+     * @param optionName the option name, for the message on a value that is not a number.
+     */
+    public SubsampleFraction(String optionName) {
+      super(optionName);
+    }
+
+    @Override
+    public Double convert(String value) {
+      Double fraction = super.convert(value);
+      if (fraction.isNaN()) {
+        throw new ParameterException("--subsample must be a fraction in (0, 1], got NaN");
+      }
+      try {
+        GrammarVizAnomaly.checkSubsamplingFraction(fraction);
+      }
+      catch (IllegalArgumentException e) {
+        throw new ParameterException(e.getMessage());
+      }
+      return fraction;
+    }
+  }
 
 }

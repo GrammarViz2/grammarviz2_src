@@ -621,7 +621,7 @@ public class RRAImplementation {
   /**
    * The population standard deviation by the corrected two-pass formula, var = (sum(d^2) -
    * sum(d)^2 / n) / n with d the deviations from the mean, clamped at 0. The same arithmetic as
-   * jmotif-sax TSProcessor.stDev (master e66ecee). The one-pass sqrt((n*sum(x^2) - sum(x)^2) /
+   * jmotif-sax 2.1.0's TSProcessor.stDev. The one-pass sqrt((n*sum(x^2) - sum(x)^2) /
    * n^2) used before went negative on constant spans such as 30.4, so sqrt returned NaN and every
    * distance to the span was NaN.
    */

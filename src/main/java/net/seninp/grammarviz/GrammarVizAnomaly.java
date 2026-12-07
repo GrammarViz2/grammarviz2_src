@@ -200,8 +200,8 @@ public class GrammarVizAnomaly {
   /**
    * Checks the files, reads the series and runs the selected algorithm.
    *
-   * @throws Exception if an error occurs; the arguments, the files and the series are checked
-   *     first, with IllegalArgumentException or IOException.
+   * @throws Exception if an error occurs; the files, the series, and the window or the grid
+   *     against the series are checked first, with IllegalArgumentException or IOException.
    */
   private static void run() throws Exception {
 

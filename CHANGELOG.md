@@ -149,7 +149,6 @@ master cannot be mistaken for the released jar.
   kept, and gaps at the start and the end of the series follow the same rule. Before, a filter
   that used the PAA size alone, a fixed 2, or `>` for `>=`, and a builder that ignored the PAA
   size, passed every GrammarViz test. Results do not change.
-
 - **A test for a sampler grid range whose minimum equals its maximum (V11).**
   `TestParamsSamplerGrid` counts 10 points and a progress of 10/10 on the grid
   `30 30 1 2 40 3 4 4 1`; a `max <= min` in `valuesInRange` counted 0 and passed every test.
@@ -183,7 +182,9 @@ master cannot be mistaken for the released jar.
   jmotif-sax's copy.
 - **The About dialog shows the current version (ruling 93).** It showed the 2014 text of
   GrammarViz 2.0 (`beta.09.02`, affiliations, an e-mail address). It now shows the version,
-  filled in from the pom at build time, the GitHub URL, the licence and the citations.
+  filled in from the pom at build time, the GitHub URL, the licence and the citations. Its
+  links open in the browser (before, a click did nothing), the window fits the text without
+  scrolling, and its title bar reads "About GrammarViz".
 - **Save Chart file names use a 24-hour clock.** The pattern had `hh`, so charts saved at
   01:00 and 13:00 got the same name.
 - **TestRRAGolden kills its child JVM when the test times out (GVD2-1).** JUnit's timeout

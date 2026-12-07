@@ -101,6 +101,11 @@ public class GrammarVizAnomalyParameters {
    * messages. Whether the grid fits the series is checked once the series is read.
    */
   public static final class GridBoundaries implements IValueValidator<String> {
+
+    /** Creates the validator; JCommander instantiates it for {@code -b}. */
+    public GridBoundaries() {
+    }
+
     @Override
     public void validate(String name, String value) throws ParameterException {
       try {

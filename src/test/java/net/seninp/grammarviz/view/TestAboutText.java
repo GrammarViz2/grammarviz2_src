@@ -1,5 +1,6 @@
 package net.seninp.grammarviz.view;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -49,5 +50,12 @@ public class TestAboutText {
     assertFalse("no e-mail address", html.contains("@") || html.contains("mailto"));
     assertFalse("no affiliation", text.contains("University"));
     assertFalse("no 2.0 version line", text.contains("beta"));
+  }
+
+  @Test
+  public void theLinksHaveAHandler() {
+    // a JEditorPane opens no link by itself; before, the pane had no handler and a click did
+    // nothing. The browser itself cannot be opened in a test.
+    assertEquals(1, AboutGrammarVizDialog.createTextPane().getHyperlinkListeners().length);
   }
 }

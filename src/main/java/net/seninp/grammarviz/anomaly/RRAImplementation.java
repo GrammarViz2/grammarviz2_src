@@ -119,7 +119,8 @@ public class RRAImplementation {
    *     {@link RRADiscordRecords#getToleranceStopMessage()} gives the log sentence when the
    *     tolerance stopped the search.
    * @throws IllegalArgumentException if the discord count is below 1, the budget is negative or
-   *     NaN, or every value of the series is NaN.
+   *     NaN, every value of the series is NaN, a value is infinite, or a value filled in for a NaN
+   *     overflows to an infinity.
    * @throws Exception if error occurs.
    */
   public static DiscordRecords series2RRAAnomalies(double[] series, int discordCollectionSize,
@@ -248,7 +249,8 @@ public class RRAImplementation {
    * @param zNormThreshold normalization threshold value.
    * @param rnd the random source for the visit-order shuffle.
    * @return the best discord.
-   * @throws IllegalArgumentException if every value of the series is NaN.
+   * @throws IllegalArgumentException if every value of the series is NaN, a value is infinite, or
+   *     a value filled in for a NaN overflows to an infinity.
    * @throws Exception if error occurs.
    */
   public static DiscordRecord findBestDiscordForIntervals(double[] series,

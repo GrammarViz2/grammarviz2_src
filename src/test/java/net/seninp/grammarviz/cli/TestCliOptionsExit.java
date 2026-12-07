@@ -135,6 +135,43 @@ public class TestCliOptionsExit {
   }
 
   @Test(timeout = 120000)
+  public void samplingOptionsAreCheckedForEveryAlgorithm() throws Exception {
+    // ruling 88 (GVD2-2): -b and --subsample are checked while parsing, whatever the algorithm,
+    // as -w, -p and -a are; before, RRA, HOTSAX and BRUTEFORCE ignored a bad value and exited 0
+    String fraction2 = "--subsample must be a fraction in (0, 1], got 2.0";
+    String[][] cases = {
+        { fraction2, "-alg", "RRA", "-w", "100", "--subsample", "2", "-b",
+            "1 2 3 4 5 6 7 8 9" },
+        { fraction2, "-alg", "HOTSAX", "-w", "100", "--subsample", "2", "-b",
+            "1 2 3 4 5 6 7 8 9" },
+        { fraction2, "-alg", "BRUTEFORCE", "-w", "100", "--subsample", "2", "-b",
+            "1 2 3 4 5 6 7 8 9" },
+        { "the window minimum must be at least 2, got 1: \"1 2 3 4 5 6 7 8 9\"", "-alg", "RRA",
+            "-w", "100", "-b", "1 2 3 4 5 6 7 8 9" },
+        { "the grid boundaries must contain exactly 9 whitespace-separated integers, got 2:"
+            + " \"10 20\"", "-alg", "RRAPRUNED", "-w", "100", "-b", "10 20" },
+        { "grid boundary #9 is not an integer: \"x\"", "-alg", "HOTSAX", "-w", "100", "-b",
+            "10 100 10 10 50 10 2 12 x" },
+        { "--subsample must be a fraction in (0, 1], got 0.0", "-alg", "BRUTEFORCE", "-w", "100",
+            "--subsample", "0" },
+        // a typed NaN is refused; before, RRASAMPLED took it as "not set"
+        { "--subsample must be a fraction in (0, 1], got NaN", "-alg", "RRA", "-w", "100",
+            "--subsample", "NaN" },
+        { "--subsample must be a fraction in (0, 1], got NaN", "-alg", "RRASAMPLED", "-b",
+            "100 110 10 4 5 1 4 5 1", "--subsample", "NaN" } };
+    for (String[] c : cases) {
+      Path dir = Files.createTempDirectory("cli-options");
+      List<String> args = new ArrayList<>(
+          Arrays.asList("-i", DATA, "-o", dir.resolve("out").toString(), "-n", "1"));
+      args.addAll(Arrays.asList(c).subList(1, c.length));
+      Result r = run(GrammarVizAnomaly.class, args.toArray(new String[0]));
+      assertMessageOnly(r, c[0]);
+      assertEquals(c[0], 1, r.exitCode);
+      assertEmpty(dir);
+    }
+  }
+
+  @Test(timeout = 120000)
   public void grammarVizAnomalyRejectsGridsAndWindowsThatCannotRunAndExits1() throws Exception {
     String[][] cases = {
         // GV-2: before, ArrayIndexOutOfBoundsException, exit 1

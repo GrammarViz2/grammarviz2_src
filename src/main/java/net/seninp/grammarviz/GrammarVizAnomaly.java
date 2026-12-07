@@ -167,9 +167,9 @@ public class GrammarVizAnomaly {
       run();
     }
     catch (IOException | SAXException | IllegalArgumentException e) {
-      // a bad -b or --subsample, a missing input, an unwritable output, a series that is
-      // empty, NaN only, infinite somewhere or shorter than the window, or a library error:
-      // one Error: line, not a stack trace
+      // a missing input, an unwritable output, a series that is empty, NaN only, infinite
+      // somewhere or shorter than the window or the grid, or a library error: one Error: line,
+      // not a stack trace
       System.err.println("Error: " + e.getMessage());
       System.exit(1);
     }
@@ -198,19 +198,12 @@ public class GrammarVizAnomaly {
   }
 
   /**
-   * Checks the grid and the files, reads the series and runs the selected algorithm.
+   * Checks the files, reads the series and runs the selected algorithm.
    *
-   * @throws Exception if an error occurs; the arguments, the files and the series are checked
-   *     first, with IllegalArgumentException or IOException.
+   * @throws Exception if an error occurs; the files, the series, and the window or the grid
+   *     against the series are checked first, with IllegalArgumentException or IOException.
    */
   private static void run() throws Exception {
-
-    // check the sampling parameters before reading the data
-    if (AnomalyAlgorithm.RRASAMPLED.equals(GrammarVizAnomalyParameters.ALGORITHM)
-        || AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
-      toBoundaries(GrammarVizAnomalyParameters.GRID_BOUNDARIES);
-      checkSubsamplingFraction(GrammarVizAnomalyParameters.SUBSAMPLING_FRACTION);
-    }
 
     // check the files before reading the data
     CliChecks.checkInput(GrammarVizAnomalyParameters.IN_FILE);
@@ -1262,7 +1255,8 @@ public class GrammarVizAnomaly {
   }
 
   /**
-   * Checks the --subsample fraction: NaN (not set) or a value in (0, 1].
+   * Checks the --subsample fraction: NaN (not set) or a value in (0, 1]. The command line
+   * refuses a typed NaN too, see {@link GrammarVizAnomalyParameters.SubsampleFraction}.
    *
    * @param fraction the fraction of the series the parameters are sampled on.
    * @throws IllegalArgumentException if the fraction is outside (0, 1].

@@ -126,6 +126,31 @@
 
   <build>
     <sourceDirectory>src/main/java</sourceDirectory>
+    <resources>
+      <!-- the About text, with the version filled in from this pom (ruling 93) -->
+      <resource>
+        <directory>src/main/resources</directory>
+        <filtering>true</filtering>
+        <includes>
+          <include>AboutText.html</include>
+        </includes>
+      </resource>
+      <resource>
+        <directory>src/main/resources</directory>
+        <excludes>
+          <exclude>AboutText.html</exclude>
+        </excludes>
+      </resource>
+      <!-- GrammarViz's license, as META-INF/LICENSE in the jar (ruling 91), as GI and jmotif-sax
+           do -->
+      <resource>
+        <directory>${project.basedir}</directory>
+        <includes>
+          <include>LICENSE</include>
+        </includes>
+        <targetPath>META-INF</targetPath>
+      </resource>
+    </resources>
     <plugins>
 
       <plugin>

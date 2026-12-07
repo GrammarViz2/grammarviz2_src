@@ -3,7 +3,7 @@
 [![build](https://github.com/GrammarViz2/grammarviz2_src/actions/workflows/maven.yml/badge.svg)](https://github.com/GrammarViz2/grammarviz2_src/actions/workflows/maven.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/net.seninp/grammarviz2)](https://central.sonatype.com/artifact/net.seninp/grammarviz2)
 [![coverage](https://codecov.io/github/GrammarViz2/grammarviz2_src/graph/badge.svg?branch=master)](https://codecov.io/github/GrammarViz2/grammarviz2_src?branch=master)
-[![License](https://img.shields.io/github/license/GrammarViz2/grammarviz2_src)](LICENSE.txt)
+[![License](https://img.shields.io/github/license/GrammarViz2/grammarviz2_src)](LICENSE)
 
 GrammarViz is a Java application, with a GUI and a command line interface, for exploring
 time series. It discretizes the series with SAX, infers a grammar from the resulting words

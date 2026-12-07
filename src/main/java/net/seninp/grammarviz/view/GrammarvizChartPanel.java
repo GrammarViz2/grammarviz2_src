@@ -1272,6 +1272,17 @@ public class GrammarvizChartPanel extends JPanel
   }
 
   /**
+   * The name of a saved chart: the time on a 24-hour clock, to the millisecond. Before, the
+   * 12-hour {@code hh} gave 01:00 and 13:00 the same name.
+   *
+   * @param time the time the chart is saved.
+   * @return the file name, such as {@code 20261207130000000.png}.
+   */
+  static String chartFileName(LocalDateTime time) {
+    return time.format(DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSS'.png'"));
+  }
+
+  /**
    * The file a saved chart is written to: in the Options dialog's charts folder when one is set,
    * in the working directory otherwise.
    *
@@ -1297,7 +1308,7 @@ public class GrammarvizChartPanel extends JPanel
     }
 
     final File file = chartFile(this.session.chartsSaveFolder,
-        LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddhhmmssSSS'.png'")));
+        chartFileName(LocalDateTime.now()));
     try {
 
       NumberAxis domain = (NumberAxis) this.seriesPlot.getDomainAxis();

@@ -78,7 +78,17 @@ public class TestRRAGolden {
       ProcessBuilder pb = new ProcessBuilder(cmd).redirectOutput(out)
           .redirectError(ProcessBuilder.Redirect.DISCARD);
       Process p = pb.start();
-      if (!p.waitFor(60, TimeUnit.SECONDS)) {
+      boolean exited;
+      try {
+        exited = p.waitFor(60, TimeUnit.SECONDS);
+      }
+      catch (InterruptedException e) {
+        // the test's own timeout interrupts the wait: kill the child here too (GVD2-1)
+        p.destroyForcibly();
+        throw e;
+      }
+      if (!exited) {
+        // kill the child, which would otherwise outlive the test and the build
         p.destroyForcibly().waitFor();
         throw new AssertionError("GrammarVizAnomaly did not exit within 60 s");
       }

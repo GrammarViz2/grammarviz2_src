@@ -221,10 +221,10 @@ to run, because only RRA's order is seeded.
 
 Distance calls and wall-clock time are different measures. Since jmotif-sax 2.0.3, HOT-SAX has
 the lower wall-clock time on every series of the conformance suite's benchmark of 2026-12-03,
-which runs other series with RePair, `NONE` and one discord. In the single runs on the 14
-series above (the tool's own elapsed time, a new JVM per run, two cores of a shared AMD Ryzen 9
-5950X, Java 21, 2026-12-18), HOT-SAX finished first on 10 and RRA on 4, two of them within the
-noise of a single run.
+which runs ECG 0606, ECG 15 and two longer tiled series with RePair, `NONE` and one discord. In
+the single runs on the 14 series above (the tool's own elapsed time, a new JVM per run, two cores
+of a shared AMD Ryzen 9 5950X, Java 21, 2026-12-18), HOT-SAX finished first on 9 or 10 and RRA on
+the rest, the shuttle series within the noise of a single run.
 
 ### RRA span cache
 
@@ -259,7 +259,7 @@ $ mvn -Psingle package
 [INFO] BUILD SUCCESS
 ```
 
-### Latest release
+## Latest release
 
 **3.1.0** (2026-12-07)
 

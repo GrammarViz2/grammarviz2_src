@@ -82,7 +82,7 @@ public class PaperDiscordFinder {
       GrammarRules prunedRulesSet = RulePrunerFactory.performPruning(ts, rules);
 
       ArrayList<RuleInterval> intervals = RRAIntervalBuilder.fromGrammarRules(prunedRulesSet,
-          ts.length, PAA);
+          ts.length, WIN, PAA);
 
       // run RRA with this intervals set
       DiscordRecords discords = RRAImplementation.series2RRAAnomalies(ts, 10, intervals,

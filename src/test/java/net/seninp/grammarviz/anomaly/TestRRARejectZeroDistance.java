@@ -16,7 +16,7 @@ public class TestRRARejectZeroDistance {
     DiscordRecords discords = RRATestSupport.runRRA(series,
         RRATestSupport.inferGrammar(GIAlgorithm.REPAIR, series, 150, 7, 4,
             NumerosityReductionStrategy.NONE, 0.01),
-        7, 5, 0.01);
+        150, 7, 5, 0.01);
     RRATestSupport.assertDiscordsAreValid("ecg RePair regression", series, discords);
     for (int i = 0; i < discords.getSize(); i++) {
       if (discords.get(i).getRuleId() < 0) {

@@ -1,6 +1,8 @@
 package net.seninp.grammarviz.anomaly;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -58,21 +60,92 @@ public class TestRRAGolden {
 
   @Test(timeout = 120000)
   public void theReadmeExample() throws Exception {
-    assertEquals(README, cli("RRA"));
+    assertEquals(README, cli("RRA", "NONE"));
   }
 
   @Test(timeout = 120000)
   public void rraPrunedWithTheReadmeParameters() throws Exception {
-    assertEquals(PRUNED, cli("RRAPRUNED"));
+    assertEquals(PRUNED, cli("RRAPRUNED", "NONE"));
   }
 
-  /** The discord lines of GrammarVizAnomaly -alg ALG -w 100 -p 5 -a 5 --strategy NONE. */
-  private static List<String> cli(String algorithm) throws Exception {
+  /*
+   * Sequitur w100 p5 a5 EXACT on ecg0606 leaves two uncovered gaps, [0, 18) and [2290, 2299),
+   * both at a series end and shorter than the window. Before they were dropped, [2290, 2299)
+   * was the top discord of RRA (0.3233294843558684) and of RRAPRUNED (0.423382339722481), and
+   * [0, 18) the second.
+   */
+  @Test(timeout = 120000)
+  public void cliRraExactTopDiscordIs362NotAnEndGap() throws Exception {
+    List<String> lines = cli("RRA", "EXACT", "-g", "SEQUITUR", "-n", "3");
+    assertEquals(lines.toString(), 3, lines.size());
+    assertTrue(lines.get(0),
+        lines.get(0).endsWith(", at 362 distance to closest neighbor: 0.056949360054474735"));
+  }
+
+  @Test(timeout = 120000)
+  public void cliRraPrunedExactTopDiscordIs285NotAnEndGap() throws Exception {
+    List<String> lines = cli("RRAPRUNED", "EXACT", "-g", "SEQUITUR", "-n", "3");
+    assertEquals(lines.toString(), 3, lines.size());
+    assertTrue(lines.get(0),
+        lines.get(0).endsWith(", at 285 distance to closest neighbor: 0.034852583775615883"));
+  }
+
+  @Test(timeout = 120000)
+  public void cliRraExactLogsThatNoUncoveredGapIsLongEnough() throws Exception {
+    assertLogsNoGapLongEnough(cliStdout("RRA", "EXACT", "-g", "SEQUITUR", "-n", "3"));
+  }
+
+  @Test(timeout = 120000)
+  public void cliRraPrunedExactLogsThatNoUncoveredGapIsLongEnough() throws Exception {
+    assertLogsNoGapLongEnough(cliStdout("RRAPRUNED", "EXACT", "-g", "SEQUITUR", "-n", "3"));
+  }
+
+  private static void assertLogsNoGapLongEnough(List<String> stdout) {
+    for (String line : stdout) {
+      if (line.endsWith("no uncovered gap is long enough to be an RRA candidate ...")) {
+        return;
+      }
+    }
+    fail(String.join("\n", stdout));
+  }
+
+  @Test
+  public void sequiturExactOnEcg0606TopThreeAreRuleIntervals() throws Exception {
+    double[] series = RRATestSupport.loadSeries(ECG, 0);
+    DiscordRecords d = RRATestSupport.runRRA(series, RRATestSupport.inferGrammar(
+        GIAlgorithm.SEQUITUR, series, 100, 5, 5, NumerosityReductionStrategy.EXACT, 0.01), 100,
+        5, 3, 0.01);
+    // position, length, rule, distance
+    assertDiscords(d, new Object[][] { { 362, 119, 26, 0.056949360054474735 },
+        { 1442, 101, 76, 0.030514050405022156 }, { 28, 101, 56, 0.027542985485206516 } });
+  }
+
+  /** The discord lines of GrammarVizAnomaly -alg ALG -w 100 -p 5 -a 5 --strategy NR, then EXTRA. */
+  private static List<String> cli(String algorithm, String strategy, String... extra)
+      throws Exception {
+    List<String> got = new ArrayList<>();
+    for (String line : cliStdout(algorithm, strategy, extra)) {
+      if (line.startsWith("discord #")) {
+        // the rest of the line holds the elapsed time
+        got.add(line.substring(0, line.indexOf(", info string")));
+      }
+    }
+    return got;
+  }
+
+  /**
+   * Every stdout line of the run {@link #cli} describes. The log is among them because the test
+   * class path has no Logback configuration, and Logback's default, like the fat jar's
+   * {@code logback.xml}, writes INFO to stdout.
+   */
+  private static List<String> cliStdout(String algorithm, String strategy, String... extra)
+      throws Exception {
     String java = System.getProperty("java.home") + File.separator + "bin" + File.separator
         + "java";
-    List<String> cmd = Arrays.asList(java, "-cp", System.getProperty("java.class.path"),
-        GrammarVizAnomaly.class.getName(), "-alg", algorithm, "-i", ECG, "-w", "100", "-p", "5",
-        "-a", "5", "--strategy", "NONE");
+    List<String> cmd = new ArrayList<>(Arrays.asList(java, "-cp",
+        System.getProperty("java.class.path"), GrammarVizAnomaly.class.getName(), "-alg",
+        algorithm, "-i", ECG, "-w", "100", "-p", "5", "-a", "5", "--strategy", strategy));
+    cmd.addAll(Arrays.asList(extra));
     File out = File.createTempFile("rra-golden", ".out");
     try {
       ProcessBuilder pb = new ProcessBuilder(cmd).redirectOutput(out)
@@ -93,14 +166,7 @@ public class TestRRAGolden {
         throw new AssertionError("GrammarVizAnomaly did not exit within 60 s");
       }
       assertEquals(0, p.exitValue());
-      List<String> got = new ArrayList<>();
-      for (String line : Files.readAllLines(out.toPath(), StandardCharsets.UTF_8)) {
-        if (line.startsWith("discord #")) {
-          // the rest of the line holds the elapsed time
-          got.add(line.substring(0, line.indexOf(", info string")));
-        }
-      }
-      return got;
+      return Files.readAllLines(out.toPath(), StandardCharsets.UTF_8);
     }
     finally {
       Files.deleteIfExists(out.toPath());
@@ -125,7 +191,7 @@ public class TestRRAGolden {
   private static DiscordRecords repair(NumerosityReductionStrategy nr) throws Exception {
     double[] series = RRATestSupport.loadSeries(ECG, 0);
     return RRATestSupport.runRRA(series,
-        RRATestSupport.inferGrammar(GIAlgorithm.REPAIR, series, 100, 4, 4, nr, 0.01), 4, 10,
+        RRATestSupport.inferGrammar(GIAlgorithm.REPAIR, series, 100, 4, 4, nr, 0.01), 100, 4, 10,
         0.01);
   }
 
@@ -149,13 +215,15 @@ public class TestRRAGolden {
    * for; saxpy 2.2.0 still ends it after the first window of its last word. The 983 intervals
    * have the same starts and rules, 720 end 1 to 17 points later (627 by 1 to 5, 93 by 6 to 17),
    * and the top discord is 2753;
-   * saxpy 2.2.0 reports 421 first (0.1359743676666654).
+   * saxpy 2.2.0 reports 421 first (0.1359743676666654). The one uncovered gap, [0, 7), is shorter
+   * than the window and no longer a candidate; it was not among the ten discords before, so the
+   * rows did not change.
    */
   @Test(timeout = 120000)
   public void repairOnStdb308() throws Exception {
     double[] series = RRATestSupport.loadSeries("data/stdb_308_0.txt", 0);
     DiscordRecords d = RRATestSupport.runRRA(series, RRATestSupport.inferGrammar(
-        GIAlgorithm.REPAIR, series, 60, 4, 4, NumerosityReductionStrategy.EXACT, 0.01), 4, 10,
+        GIAlgorithm.REPAIR, series, 60, 4, 4, NumerosityReductionStrategy.EXACT, 0.01), 60, 4, 10,
         0.01);
     // position, length, rule, distance
     Object[][] expected = { { 2753, 66, 49, 0.1348347577742852 },

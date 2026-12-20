@@ -68,7 +68,8 @@ public class TestRRAanomaly {
 
       GrammarRules rules = SequiturFactory.series2SequiturRules(series, WIN_SIZE, PAA_SIZE,
           ALPHABET_SIZE, STRATEGY, NORM_THRESHOLD);
-      ArrayList<RuleInterval> intervals = RRAIntervalBuilder.fromGrammarRules(rules, series.length, 3);
+      ArrayList<RuleInterval> intervals = RRAIntervalBuilder.fromGrammarRules(rules,
+          series.length, WIN_SIZE, 3);
 
       discordsRRA = RRAImplementation.series2RRAAnomalies(series, DISCORDS_TO_TEST, intervals,
           NORM_THRESHOLD);

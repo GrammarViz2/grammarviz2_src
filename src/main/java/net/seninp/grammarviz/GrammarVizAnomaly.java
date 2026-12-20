@@ -661,17 +661,17 @@ public class GrammarVizAnomaly {
             + ", keeping " + prunedRulesSet.size() + " rules for anomaly discovery ...");
 
     RRAIntervalBuilder.BuildResult built = RRAIntervalBuilder.buildFromGrammarRules(prunedRulesSet,
-        ts.length, paaSize);
+        ts.length, windowSize, paaSize);
     ArrayList<RuleInterval> intervals = built.getIntervals();
     int[] coverageArray = built.getCoverageArray();
 
     if (!built.getZeroIntervals().isEmpty()) {
       LOGGER.info("found " + built.getZeroIntervals().size()
-          + " intervals not covered by rules: "
+          + " uncovered gap(s) long enough to be RRA candidates: "
           + intervalsToString(built.getZeroIntervals()));
     }
     else {
-      LOGGER.info("the whole timeseries is covered by rule intervals ...");
+      LOGGER.info(noUncoveredCandidateMessage(coverageArray));
     }
 
     // run RRA with this intervals set
@@ -801,17 +801,17 @@ public class GrammarVizAnomaly {
     }
 
     RRAIntervalBuilder.BuildResult built = RRAIntervalBuilder.buildFromGrammarRules(rules,
-        ts.length, paaSize);
+        ts.length, windowSize, paaSize);
     ArrayList<RuleInterval> intervals = built.getIntervals();
     int[] coverageArray = built.getCoverageArray();
 
     if (!built.getZeroIntervals().isEmpty()) {
       LOGGER.info("found " + built.getZeroIntervals().size()
-          + " intervals not covered by rules: "
+          + " uncovered gap(s) long enough to be RRA candidates: "
           + intervalsToString(built.getZeroIntervals()));
     }
     else {
-      LOGGER.info("the whole timeseries is covered by rule intervals ...");
+      LOGGER.info(noUncoveredCandidateMessage(coverageArray));
     }
 
     // run RRA with this intervals set
@@ -1036,32 +1036,44 @@ public class GrammarVizAnomaly {
   }
 
   /**
-   * Drops uncovered gaps that are too short to analyze (typically one-point boundary artifacts).
+   * Drops uncovered gaps shorter than {@link #minUncoveredGapLength(int)}; a gap that starts at
+   * point 0 or reaches the last point must also be at least {@code windowSize} long. A short gap
+   * at a series end, compared with longer spans resampled to its length, looks far from
+   * everything and would otherwise rank as the top discord.
    *
    * @param zeroIntervals intervals returned by {@link #getZeroIntervals(int[])}.
-   * @return filtered list suitable for RRA.
-   */
-  public static List<RuleInterval> filterZeroIntervalsForAnomalySearch(List<RuleInterval> zeroIntervals) {
-    return filterZeroIntervalsForAnomalySearch(zeroIntervals, MIN_ANOMALY_CANDIDATE_LENGTH);
-  }
-
-  /**
-   * Drops uncovered gaps shorter than {@link #minUncoveredGapLength(int)}.
-   *
-   * @param zeroIntervals intervals returned by {@link #getZeroIntervals(int[])}.
+   * @param seriesLength length of the original time series.
+   * @param windowSize SAX sliding window size; 0 (chunking) gives the series ends the interior
+   *     minimum.
    * @param paaSize PAA size from the SAX discretization.
    * @return filtered list suitable for RRA.
    */
-  public static List<RuleInterval> filterZeroIntervalsForAnomalySearch(List<RuleInterval> zeroIntervals,
-      int paaSize) {
+  public static List<RuleInterval> filterZeroIntervalsForAnomalySearch(
+      List<RuleInterval> zeroIntervals, int seriesLength, int windowSize, int paaSize) {
     int minLen = minUncoveredGapLength(paaSize);
+    int minLenAtEitherEnd = Math.max(minLen, windowSize);
     ArrayList<RuleInterval> res = new ArrayList<RuleInterval>(zeroIntervals.size());
     for (RuleInterval interval : zeroIntervals) {
-      if (interval.getLength() >= minLen) {
+      boolean touchesEnd = interval.getStart() == 0 || interval.getEnd() == seriesLength;
+      if (interval.getLength() >= (touchesEnd ? minLenAtEitherEnd : minLen)) {
         res.add(interval);
       }
     }
     return res;
+  }
+
+  /**
+   * The log line for a grammar walk that left no uncovered gap as an RRA candidate.
+   *
+   * @param coverageArray per-point rule coverage.
+   * @return the sentence saying that every point is covered, or that no uncovered gap is long
+   *     enough.
+   */
+  public static String noUncoveredCandidateMessage(int[] coverageArray) {
+    if (getZeroIntervals(coverageArray).isEmpty()) {
+      return "the whole timeseries is covered by rule intervals ...";
+    }
+    return "no uncovered gap is long enough to be an RRA candidate ...";
   }
 
   /**

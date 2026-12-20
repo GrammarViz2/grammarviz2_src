@@ -169,7 +169,7 @@ public class SamplerAnomaly {
     // populate all intervals with their frequency
     //
     ArrayList<RuleInterval> intervals = RRAIntervalBuilder.fromGrammarRules(rules, ts.length,
-        SamplerAnomalyParameters.SAX_PAA_SIZE);
+        SamplerAnomalyParameters.SAX_WINDOW_SIZE, SamplerAnomalyParameters.SAX_PAA_SIZE);
 
     // run RRA with this intervals set
     //

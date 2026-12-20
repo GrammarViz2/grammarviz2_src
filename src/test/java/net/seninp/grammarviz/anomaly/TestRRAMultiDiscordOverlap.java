@@ -20,7 +20,7 @@ public class TestRRAMultiDiscordOverlap {
     DiscordRecords discords = RRATestSupport.runRRA(series,
         RRATestSupport.inferGrammar(GIAlgorithm.REPAIR, series, 120, 5, 4,
             NumerosityReductionStrategy.NONE, 0.01),
-        5, 5, 0.01);
+        120, 5, 5, 0.01);
 
     RRATestSupport.assertDiscordsAreValid("multi-discord overlap", series, discords);
     for (int i = 0; i < discords.getSize(); i++) {

@@ -132,7 +132,7 @@ public class SpanBudget {
     grammar.expandRules();
     grammar.buildIntervals(sax, ts, W);
     GrammarRules rules = grammar.toGrammarRulesData();
-    return RRAIntervalBuilder.buildFromGrammarRules(rules, ts.length, P).getIntervals();
+    return RRAIntervalBuilder.buildFromGrammarRules(rules, ts.length, W, P).getIntervals();
   }
 
   static String describe(DiscordRecords discords) {

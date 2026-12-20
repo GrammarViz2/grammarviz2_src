@@ -56,17 +56,17 @@ final class RRATestSupport {
     return grammar.toGrammarRulesData();
   }
 
-  static DiscordRecords runRRA(double[] series, GrammarRules rules, int paa, int discordCount,
-      double zNormThreshold) throws Exception {
+  static DiscordRecords runRRA(double[] series, GrammarRules rules, int window, int paa,
+      int discordCount, double zNormThreshold) throws Exception {
     return RRAImplementation.series2RRAAnomalies(series, discordCount,
-        RRAIntervalBuilder.fromGrammarRules(rules, series.length, paa), zNormThreshold,
+        RRAIntervalBuilder.fromGrammarRules(rules, series.length, window, paa), zNormThreshold,
         new Random(SEED));
   }
 
-  static DiscordRecords runRRAWithPruning(double[] series, GrammarRules rules, int paa,
+  static DiscordRecords runRRAWithPruning(double[] series, GrammarRules rules, int window, int paa,
       int discordCount, double zNormThreshold) throws Exception {
     GrammarRules pruned = RulePrunerFactory.performPruning(series, rules);
-    return runRRA(series, pruned, paa, discordCount, zNormThreshold);
+    return runRRA(series, pruned, window, paa, discordCount, zNormThreshold);
   }
 
   static void assertDiscordsAreValid(String scenario, double[] series, DiscordRecords discords) {

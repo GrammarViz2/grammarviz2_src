@@ -66,16 +66,20 @@ public class GrammarVizAnomalyFinder implements Runnable {
     long start = System.currentTimeMillis();
 
     log("walking through the grammar rules...");
-    ArrayList<RuleInterval> intervals;
+    // Chunking mode has no sliding window (the window field is hidden and its value unused), so
+    // window 0 gives the series ends the interior minimum, as in 3.1.0.
+    int windowSize = this.chartData.isSlidingWindowOn() ? this.chartData.getSAXWindowSize() : 0;
+    RRAIntervalBuilder.BuildResult built;
     try {
-      intervals = RRAIntervalBuilder.fromGrammarRules(this.chartData.getGrammarRules(),
-          this.chartData.originalTimeSeries.length, this.chartData.getSAXPaaSize());
+      built = RRAIntervalBuilder.buildFromGrammarRules(this.chartData.getGrammarRules(),
+          this.chartData.originalTimeSeries.length, windowSize, this.chartData.getSAXPaaSize());
     }
     catch (CloneNotSupportedException e) {
       LOGGER.error("error while cloning rule intervals", e);
       log("Exception thrown: " + e.toString());
       return;
     }
+    ArrayList<RuleInterval> intervals = built.getIntervals();
 
     if (intervals.isEmpty()) {
       log("no viable RRA candidates (empty grammar or all gaps too short)");
@@ -83,17 +87,12 @@ public class GrammarVizAnomalyFinder implements Runnable {
       return;
     }
 
-    int uncovered = 0;
-    for (RuleInterval interval : intervals) {
-      if (GrammarVizAnomaly.isUncoveredInterval(interval)) {
-        uncovered++;
-      }
-    }
+    int uncovered = built.getZeroIntervals().size();
     if (uncovered > 0) {
       log("included " + uncovered + " uncovered gap interval(s) long enough for RRA search");
     }
     else {
-      log("the whole timeseries is covered by rule intervals ...");
+      log(GrammarVizAnomaly.noUncoveredCandidateMessage(built.getCoverageArray()));
     }
 
     log("computing discords (this may take a while)...");

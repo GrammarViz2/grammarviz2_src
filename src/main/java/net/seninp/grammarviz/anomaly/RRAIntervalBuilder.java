@@ -68,37 +68,35 @@ public final class RRAIntervalBuilder {
 
   /**
    * Collects rule intervals (cloned so grammar state is not mutated), computes coverage, and
-   * appends filtered uncovered-gap candidates.
+   * appends the uncovered gaps long enough to be candidates.
    *
    * @param rules the grammar rules.
    * @param seriesLength length of the original time series.
-   * @return intervals ready for {@link RRAImplementation#series2RRAAnomalies}.
-   * @throws CloneNotSupportedException if a rule interval cannot be cloned.
-   */
-  public static ArrayList<RuleInterval> fromGrammarRules(GrammarRules rules, int seriesLength)
-      throws CloneNotSupportedException {
-    return fromGrammarRules(rules, seriesLength, GrammarVizAnomaly.MIN_ANOMALY_CANDIDATE_LENGTH);
-  }
-
-  /**
-   * Collects rule intervals with PAA-aware zero-gap filtering.
-   *
-   * @param rules the grammar rules.
-   * @param seriesLength length of the original time series.
-   * @param paaSize PAA size (zero gaps shorter than {@code max(2, paaSize)} are dropped).
+   * @param windowSize SAX sliding window size: a gap that starts at point 0 or reaches the last
+   *     point is dropped when shorter than {@code max(2, paaSize, windowSize)}; pass 0 when the
+   *     series was discretized by chunking.
+   * @param paaSize PAA size: any gap shorter than {@code max(2, paaSize)} is dropped.
    * @return intervals ready for {@link RRAImplementation#series2RRAAnomalies}.
    * @throws CloneNotSupportedException if a rule interval cannot be cloned.
    */
   public static ArrayList<RuleInterval> fromGrammarRules(GrammarRules rules, int seriesLength,
-      int paaSize) throws CloneNotSupportedException {
-    return buildFromGrammarRules(rules, seriesLength, paaSize).getIntervals();
+      int windowSize, int paaSize) throws CloneNotSupportedException {
+    return buildFromGrammarRules(rules, seriesLength, windowSize, paaSize).getIntervals();
   }
 
   /**
    * Builds intervals and coverage in one pass.
+   *
+   * @param rules the grammar rules.
+   * @param seriesLength length of the original time series.
+   * @param windowSize SAX sliding window size, as in
+   *     {@link #fromGrammarRules(GrammarRules, int, int, int)}.
+   * @param paaSize PAA size, as in {@link #fromGrammarRules(GrammarRules, int, int, int)}.
+   * @return intervals and coverage metadata.
+   * @throws CloneNotSupportedException if a rule interval cannot be cloned.
    */
-  public static BuildResult buildFromGrammarRules(GrammarRules rules, int seriesLength, int paaSize)
-      throws CloneNotSupportedException {
+  public static BuildResult buildFromGrammarRules(GrammarRules rules, int seriesLength,
+      int windowSize, int paaSize) throws CloneNotSupportedException {
     ArrayList<RuleInterval> intervals = new ArrayList<RuleInterval>(rules.size() * 6);
     int[] coverageArray = computePointCoverage(rules, seriesLength);
 
@@ -115,7 +113,7 @@ public final class RRAIntervalBuilder {
     }
 
     List<RuleInterval> zeros = GrammarVizAnomaly.filterZeroIntervalsForAnomalySearch(
-        GrammarVizAnomaly.getZeroIntervals(coverageArray), paaSize);
+        GrammarVizAnomaly.getZeroIntervals(coverageArray), seriesLength, windowSize, paaSize);
     intervals.addAll(zeros);
     return new BuildResult(intervals, coverageArray, zeros);
   }

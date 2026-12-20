@@ -61,7 +61,7 @@ public class TestRRANaNImputation {
       GrammarRules rules = RRATestSupport.inferGrammar(algorithm, imputed, 100, 4, 4,
           NumerosityReductionStrategy.EXACT, 0.01);
       ArrayList<RuleInterval> intervals = RRAIntervalBuilder.fromGrammarRules(rules,
-          imputed.length, 4);
+          imputed.length, 100, 4);
       DiscordRecords a = RRAImplementation.series2RRAAnomalies(nan, 3, intervals, 0.01,
           new Random(0));
       DiscordRecords b = RRAImplementation.series2RRAAnomalies(imputed, 3, intervals, 0.01,

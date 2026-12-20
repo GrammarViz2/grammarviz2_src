@@ -22,7 +22,7 @@ public class TestRRAMemoryLean {
     GrammarRules rules = RRATestSupport.inferGrammar(GIAlgorithm.SEQUITUR, series, 100, 5, 5,
         NumerosityReductionStrategy.EXACT, 0.01);
     RRAIntervalBuilder.BuildResult built = RRAIntervalBuilder.buildFromGrammarRules(rules,
-        series.length, 5);
+        series.length, 100, 5);
 
     DiscordRecords discords = RRAImplementation.series2RRAAnomalies(series, 5,
         built.getIntervals(), 0.01);
@@ -37,7 +37,7 @@ public class TestRRAMemoryLean {
     GrammarRules rules = RRATestSupport.inferGrammar(GIAlgorithm.SEQUITUR, series, 750, 6, 3,
         NumerosityReductionStrategy.EXACT, 0.01);
     RRAIntervalBuilder.BuildResult built = RRAIntervalBuilder.buildFromGrammarRules(rules,
-        series.length, 6);
+        series.length, 750, 6);
 
     ArrayList<RuleInterval> intervals = built.getIntervals();
     int[] coverage = built.getCoverageArray();

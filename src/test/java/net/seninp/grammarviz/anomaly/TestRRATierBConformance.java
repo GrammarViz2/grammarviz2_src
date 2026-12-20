@@ -11,6 +11,7 @@ import net.seninp.gi.logic.RuleInterval;
 import net.seninp.gi.repair.RePairFactory;
 import net.seninp.gi.repair.RePairGrammar;
 import net.seninp.gi.repair.RePairRule;
+import net.seninp.grammarviz.GrammarVizAnomaly;
 import net.seninp.jmotif.sax.NumerosityReductionStrategy;
 import net.seninp.jmotif.sax.SAXProcessor;
 import net.seninp.jmotif.sax.TSProcessor;
@@ -87,39 +88,13 @@ public class TestRRATierBConformance {
         }
       }
     }
-    addZeroIntervals(intervals, coverageArray, paa);
+    intervals.addAll(GrammarVizAnomaly.filterZeroIntervalsForAnomalySearch(
+        GrammarVizAnomaly.getZeroIntervals(coverageArray), series.length, window, paa));
 
     DiscordRecords discords = RRAImplementation.series2RRAAnomalies(series, 1, intervals, Z,
         new Random(seed));
     RRATestSupport.assertDiscordsAreValid("tier-B w" + window, series, discords);
     return discords.get(0);
-  }
-
-  private static void addZeroIntervals(ArrayList<RuleInterval> intervals, int[] coverageArray,
-      int paaSize) {
-    int minUncovered = Math.max(2, paaSize);
-    int start = -1;
-    boolean inInterval = false;
-    int zeroId = -1;
-    for (int i = 0; i < coverageArray.length; i++) {
-      if (coverageArray[i] == 0 && !inInterval) {
-        start = i;
-        inInterval = true;
-      }
-      if (coverageArray[i] > 0 && inInterval) {
-        if (i - start >= minUncovered) {
-          intervals.add(new RuleInterval(zeroId, start, i, 0));
-          zeroId--;
-        }
-        inInterval = false;
-      }
-    }
-    if (inInterval) {
-      int runLen = coverageArray.length - start;
-      if (runLen >= minUncovered) {
-        intervals.add(new RuleInterval(zeroId, start, coverageArray.length, 0));
-      }
-    }
   }
 
   private static double overlapFrac(int aStart, int aEnd, int bStart, int bEnd, int window) {

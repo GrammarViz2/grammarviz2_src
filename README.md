@@ -185,9 +185,12 @@ GrammarViz 3.2.0 follows the stack's rules for RRA:
 
 jmotif-R and saxpy follow the same rules, with RePair or Sequitur, on their masters and in any
 release after jmotif-R 1.4.0 and saxpy 2.4.0. Those two releases differ in three ways: they have
-RePair only; under `EXACT` and `MINDIST` they end a rule interval at the first window of its
-last word; and they keep a short stretch at a series end as a candidate. The conformance suite's
-RRA cases use RePair (`-g REPAIR`); `GrammarVizAnomaly` defaults to Sequitur.
+RePair only; under `EXACT` and `MINDIST` they end a rule interval with the first window of its
+last word; and they keep a short stretch at a series end as a candidate. saxpy 2.4.0 differs in
+a fourth: when a stretch that no rule covers and a rule interval have the same nearest-neighbor
+distance, it can report the rule interval first, where GrammarViz and jmotif-R report the
+stretch. The conformance suite's RRA cases use RePair (`-g REPAIR`); `GrammarVizAnomaly`
+defaults to Sequitur.
 
 ## Performance
 

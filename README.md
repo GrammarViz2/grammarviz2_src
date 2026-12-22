@@ -23,12 +23,12 @@ tutorials.
 
 ## Install and run
 
-GrammarViz requires Java 21 or newer. Download `grammarviz2-3.1.0-jar-with-dependencies.jar`
-from the [3.1.0 release](https://github.com/GrammarViz2/grammarviz2_src/releases/tag/v3.1.0)
+GrammarViz requires Java 21 or newer. Download `grammarviz2-3.2.0-jar-with-dependencies.jar`
+from the [3.2.0 release](https://github.com/GrammarViz2/grammarviz2_src/releases/tag/v3.2.0)
 and start the GUI:
 
 ```text
-$ java -Xmx4g -jar grammarviz2-3.1.0-jar-with-dependencies.jar
+$ java -Xmx4g -jar grammarviz2-3.2.0-jar-with-dependencies.jar
 ```
 
 `-Xmx4g` allows it up to 4 GB of memory. The main class is
@@ -40,11 +40,11 @@ use GrammarViz as a library, add it from Maven Central (the RRA entry point is
 <dependency>
   <groupId>net.seninp</groupId>
   <artifactId>grammarviz2</artifactId>
-  <version>3.1.0</version>
+  <version>3.2.0</version>
 </dependency>
 ```
 
-Gradle: `implementation("net.seninp:grammarviz2:3.1.0")`
+Gradle: `implementation("net.seninp:grammarviz2:3.2.0")`
 
 ## In a nutshell
 
@@ -61,11 +61,11 @@ finds.
 
 ## Command-line tools
 
-Three command-line tools ship in the same jar. Run any of them with `--help` to print its
-options; with no arguments a tool prints an `Error:` line, then its options, and exits
-non-zero. The examples run from a checkout of this repository: it has the `data/` files and,
-after a build (see [Development](#development)), the jar under `target/`. With the downloaded
-jar, give its path after `-cp`. The project site has tutorials for
+Three command-line tools ship in the same jar. `--help` prints a tool's options; with no
+arguments a tool prints an `Error:` line, then its options, and exits non-zero. The examples run
+from a checkout of this repository, which has the `data/` files and, after a build (see
+[Development](#development)), the jar under `target/`; with the downloaded jar, give its path
+after `-cp`. The project site has tutorials for
 [anomaly discovery](https://grammarviz2.github.io/grammarviz2_site/anomaly/experience-a2/)
 and [motif discovery](https://grammarviz2.github.io/grammarviz2_site/motif/experience-m2/)
 from the command line. In the table, the last three columns give each tool's default, or its
@@ -84,8 +84,7 @@ name for the option.
 
 `EXACT` drops a word identical to the previous one, `MINDIST` drops a word whose MINDIST to the
 previous one is zero, and `NONE` keeps every word. In `TS2SequiturGrammar`, `-n` is the number
-of SAX worker threads (default 1). The grammar option is `-g` in `GrammarVizAnomaly` and
-`--algorithm` in `SamplerAnomaly`; in `GrammarVizAnomaly`, `--algorithm` is the long form of
+of SAX worker threads (default 1). In `GrammarVizAnomaly`, `--algorithm` is the long form of
 `-alg`.
 
 ### GrammarVizAnomaly: discord search
@@ -119,12 +118,12 @@ discord #4 "pos,calls,len,rule 1498 23040 101 184", at 1498 distance to closest 
 ```
 
 Each line gives the discord's position, the distance calls spent on it, its length and the
-grammar rule it came from. RRA visits candidates in a shuffled order, which the tool seeds, so
-the distance-call counts repeat from run to run. The positions and distances are the same for
-any order.
+grammar rule it came from. The tool seeds RRA's shuffled visit order, so the distance-call
+counts repeat from run to run; the positions and distances do not depend on the order.
 
-With `-o <prefix>`, the tool also writes the nearest-neighbor distances to
-`<prefix>_distances.txt` and the rule density curve to `<prefix>_coverage.txt`.
+With `-o <prefix>`, every search except `BRUTEFORCE` and `HOTSAX` also writes the
+nearest-neighbor distances to `<prefix>_distances.txt` and the rule density curve to
+`<prefix>_coverage.txt`.
 
 ### TS2SequiturGrammar: grammar to a file
 
@@ -167,23 +166,28 @@ with an `Error:` line.
 
 The conformance suite, [jmotif-conformance](https://github.com/jMotif/jmotif-conformance),
 checks the libraries under GrammarViz (sliding-window SAX, RePair, discord search) against
-jmotif-R and saxpy. With GrammarViz 3.1.0 and the other versions it ran on 2026-12-18, all
-eight of its RRA cases gave the same spans in the three languages; the suite asserts only that
-the regions overlap. `TestRRATierBConformance` in this repository checks RRA with RePair on ECG
-0606 against the discord regions of the suite's `rra_discord` cases.
+jmotif-R and saxpy. At its pins of 2026-12-21 (master commits of GrammarViz, jmotif-R and
+saxpy), the three implementations report the same result in all fifteen of its RRA cases; eight
+of the cases assert the exact top span. `TestRRATierBConformance` in this repository checks RRA
+with RePair on ECG 0606 against the discord regions of the suite's `rra_discord` cases.
 
-GrammarViz 3.1.0 follows the stack's rules for RRA:
+GrammarViz 3.2.0 follows the stack's rules for RRA:
 
 - every interval outside a candidate's exclusion zone is a neighbor;
 - a grammar-rule interval is reported only if some interval of the same length starts outside
   its exclusion zone;
+- under `EXACT` and `MINDIST`, a rule interval ends with the last window that its last word
+  stands for;
+- a stretch of points that no rule covers is a candidate with at least max(2, PAA) points, and
+  with at least max(2, PAA, window) points if it touches either end of the series;
 - NaN values are imputed;
 - no discord is reported below a nearest-neighbor distance of 1e-9.
 
-Two differences remain. Sequitur, the default of `GrammarVizAnomaly`, exists in Java only:
-jmotif-R and saxpy have RePair, and the conformance suite's RRA cases use it (`-g REPAIR`).
-Under `EXACT` and `MINDIST`, saxpy and jmotif-R end a rule interval differently from jmotif-gi
-2.2.0; with `--strategy NONE` the implementations agree.
+jmotif-R and saxpy follow the same rules, with RePair or Sequitur, on their masters and in any
+release after jmotif-R 1.4.0 and saxpy 2.4.0. Those two releases differ in three ways: they have
+RePair only; under `EXACT` and `MINDIST` they end a rule interval at the first window of its
+last word; and they keep a short stretch at a series end as a candidate. The conformance suite's
+RRA cases use RePair (`-g REPAIR`); `GrammarVizAnomaly` defaults to Sequitur.
 
 ## Performance
 
@@ -214,10 +218,10 @@ Two cells correct the paper's print: the ECG 0606 length (2,299, the file's; the
 2,300) and the Dutch power demand reduction (94.7%, from the row's counts; the paper has
 95.7%).
 
-GrammarViz 3.1.0 gives other counts. In one run per series with the row's SAX parameters,
-Sequitur and `EXACT`, and with the calls summed over three discords, RRA made 68% to 97% fewer
-calls than HOT-SAX across the 14 series; on ECG 0606, 4,607 against 35,173. HOT-SAX counts vary from run
-to run, because only RRA's order is seeded.
+GrammarViz 3.1.0 gave other counts on 2026-12-18; 3.2.0 was not re-measured. In one run per
+series with the row's SAX parameters, Sequitur and `EXACT`, and with the calls summed over three
+discords, RRA made 68% to 97% fewer calls than HOT-SAX across the 14 series; on ECG 0606, 4,607
+against 35,173. HOT-SAX counts vary from run to run, because only RRA's order is seeded.
 
 Distance calls and wall-clock time are different measures. Since jmotif-sax 2.0.3, HOT-SAX has
 the lower wall-clock time on every series of the conformance suite's benchmark of 2026-12-03,
@@ -229,11 +233,11 @@ the rest, the shuttle series within the noise of a single run.
 ### RRA span cache
 
 RRA compares the same grammar spans many times, so a search caches each z-normalized span it
-computes. `--span_cache_mb` caps that cache (default 256 MiB). The Java API takes the same
-budget as the last argument of `RRAImplementation.series2RRAAnomalies`. The cache grows only as
-far as the search needs, up to the cap. When the cap is reached, new spans are computed on
-every call. A value of `0` disables the cache. The results are identical for every setting;
-only time and memory change. RRA search time with RePair, `-w 100 -p 4 -a 4`, two discords:
+computes. `GrammarVizAnomaly --span_cache_mb` caps that cache (default 256 MiB). The Java API
+takes the same budget as the last argument of `RRAImplementation.series2RRAAnomalies`. The cache
+grows as the search needs, up to the cap; past it, new spans are computed on every call. `0`
+disables the cache. The results are identical for every setting. RRA search time with RePair,
+`-w 100 -p 4 -a 4`, two discords:
 
 <!-- span-budget:start -->
 | `--span_cache_mb` | stdb_308 (n = 5,400) | dutch_power (n = 35,040) |
@@ -261,15 +265,17 @@ $ mvn -Psingle package
 
 ## Latest release
 
-**3.1.0** (2026-12-07)
+**3.2.0** (2026-12-23)
 
-- **Results change:** jmotif-gi 2.2.0 and jmotif-sax 2.1.0; RRA follows the rules under
-  [Conventions](#conventions-shared-across-implementations) and compares flat spans as zeros;
-  `RRASAMPLED` and `EXPERIMENT` grids include their maxima. Most RRA results differ from 3.0.7.
-- **Now an error:** infinite values, out-of-range option values with any algorithm, unknown
-  options and no arguments, each with one `Error:` line and no stack trace.
-- **GUI:** the About dialog shows its text, the Options dialog's output files take effect, and
-  the periodicity tab shows each rule's period.
+- **Results change:** a stretch that no rule covers and that touches either end of the series
+  is an RRA candidate only with at least max(2, PAA, window) points; elsewhere max(2, PAA)
+  still suffices. Results change, under `NONE` too, where such a stretch was a discord or a
+  discord's nearest neighbor: on ECG 0606 with Sequitur, `-w 100 -p 5 -a 5 --strategy EXACT`,
+  RRA's first discord moves from 2290 to 362.
+- **Interface:** `GrammarVizAnomaly.filterZeroIntervalsForAnomalySearch`,
+  `RRAIntervalBuilder.fromGrammarRules` and `buildFromGrammarRules` take the window size; the
+  overloads without it are removed.
+- **Fixed:** the RRA log says that rule intervals cover the whole series only when they do.
 
 [CHANGELOG.md](CHANGELOG.md) lists every release since 3.0.0.
 

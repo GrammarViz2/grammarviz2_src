@@ -15,6 +15,12 @@ master cannot be mistaken for the released jar.
   point, the one farthest from its neighbour is written, with its length; before, the last one
   won. On the README example with `-o`, 243 of the 2,299 lines change. The discords and
   `_coverage.txt` do not change (#113).
+- **A UTF-8 byte-order mark** at the start of a series file is dropped. Before, the first value
+  was a skipped row, so the series lost it and every later value moved up by one (#113).
+- **A first token longer than 4096 characters,** after the line's trim, is skipped as not a
+  number, so later values move up by one. Before, it was read: a long `0.000…1` as 0.0, and a
+  5000-digit integer as infinity, which stopped the CLIs with "series must be finite, got Inf
+  at index …"; such a file now runs (#115).
 
 ### Now an error
 - **`TS2SequiturGrammar --num-workers`** below 1 or above 256 (#115).
@@ -36,7 +42,8 @@ master cannot be mistaken for the released jar.
   `<prefix>_covered_min_pruned_grammar`, and checks all eight files before it starts. Before,
   each run overwrote `<prefix>_coverage.txt` and `<prefix>_distances.txt` (#113).
 - **`SeriesReader.Result.getSkipped()` keeps the first 100 skipped rows;** the new
-  `getSkippedCount()` counts them all. Before, every skipped row was kept (#115).
+  `getSkippedCount()` counts them all, and `SkippedRow.getToken()` keeps the first 4096
+  characters of a longer token. Before, every skipped row was kept, whole (#115).
 
 ### Fixed
 - **`AnomalyAlgorithm.fromValue(String)`** accepts `HOTSAX` in any case, as `-alg` does; the old
@@ -45,18 +52,15 @@ master cannot be mistaken for the released jar.
   `density_curve.txt` in the working directory each time the rule density view opened, and
   followed a symlink of that name. The file name now starts empty, like the other output names,
   and nothing is written while it is empty or blank. To get the file back, enter a name under
-  Settings → GrammarViz options → "Rule density curve filename:" (`RCode/ecg0606_density.R`
-  reads `../density_curve.txt`) (#115).
+  Settings → GrammarViz options → Output → "Rule density curve filename:"
+  (`RCode/ecg0606_density.R` reads `../density_curve.txt`) (#115).
 - **Skipped rows in the CLI log.** The three CLIs logged a skipped row's first token as it was,
   so a data file could send escape sequences (ANSI colour, a window title) to the terminal. A
   control character is now logged as `?`, a token is cut at 80 characters with `...`, and after
   the first 10 skipped rows one line gives the total (#115).
 - **Long lines in a series file.** `SeriesReader` split each whole line to take its first
   column, so one 16 MB line of many columns exhausted a 128 MB heap. It now reads the first
-  token and drops the rest of the line. A first token longer than 4096 characters is skipped as
-  not a number (#115).
-- **A UTF-8 byte-order mark** at the start of a series file no longer makes the first value a
-  skipped row (#113).
+  token and drops the rest of the line (#115).
 - **The `-o` side files** are closed when a write fails, and are written as UTF-8 (#115).
 
 ### Other

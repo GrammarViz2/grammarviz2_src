@@ -255,9 +255,9 @@ _Generated 2026-12-07 09:41 UTC by `java -cp target/grammarviz2-<version>-jar-wi
 
 ## Development
 
-GrammarViz builds with Maven and Java 21 or newer. All dependencies resolve from Maven Central.
-`mvn package` runs the tests and builds the library jar; with `-Psingle` it builds the
-self-contained jar too:
+GrammarViz builds with Maven 3.9 or newer and Java 21 or newer. All dependencies resolve from
+Maven Central. `mvn package` runs the tests and builds the library jar; with `-Psingle` it
+builds the self-contained jar too:
 
 ```text
 $ mvn -Psingle package

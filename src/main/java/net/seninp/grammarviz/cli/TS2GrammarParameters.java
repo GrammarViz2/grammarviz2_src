@@ -54,6 +54,8 @@ public class TS2GrammarParameters {
   @Parameter(names = "--prune", description = "Pass to prune rules")
   public static boolean PRUNE_RULES = false;
 
-  @Parameter(names = {"--num-workers", "-n"}, description = "Number of worker threads to use for SAX")
+  @Parameter(names = {"--num-workers", "-n"},
+      description = "Number of SAX worker threads, 1 to " + SaxSizeValidator.MAX_NUM_WORKERS,
+      validateValueWith = SaxSizeValidator.NumWorkers.class)
   public static int NUM_WORKERS = 1;
 }

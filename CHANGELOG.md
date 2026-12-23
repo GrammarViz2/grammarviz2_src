@@ -8,6 +8,17 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 Master builds as `3.2.1-SNAPSHOT` until the next release, so a local `mvn install` of
 master cannot be mistaken for the released jar.
 
+### Results change
+- **`GrammarVizAnomaly -o <prefix>`: `_distances.txt`.** A point whose intervals have no
+  neighbour more than a window away got 1.7976931348623157E308 (`Double.MAX_VALUE`); it now
+  gets `0.0,0.0`, like a point where no interval starts. Of several intervals that start at one
+  point, the one farthest from its neighbour is written, with its length; before, the last one
+  won. On the README example with `-o`, 243 of the 2,299 lines change. The discords and
+  `_coverage.txt` do not change (#113).
+
+### Now an error
+- **`TS2SequiturGrammar --num-workers`** below 1 or above 256 (#115).
+
 ### Interface changes
 - **RRA rejects a bad normalization threshold.** The three `RRAImplementation.series2RRAAnomalies`
   overloads and the two public `findBestDiscordForIntervals` overloads throw
@@ -20,10 +31,33 @@ master cannot be mistaken for the released jar.
   where `series2RRAAnomalies` returned no discord before and `findBestDiscordForIntervals` a
   placeholder record (position `Integer.MIN_VALUE`, distance -Infinity). The CLIs and the GUI
   already rejected these values, so their results do not change (#109).
+- **`EXPERIMENT -o <prefix>` writes one pair of side files per RRAPRUNED run,** under
+  `<prefix>_min_grammar`, `<prefix>_min_pruned_grammar`, `<prefix>_covered_min_grammar` and
+  `<prefix>_covered_min_pruned_grammar`, and checks all eight files before it starts. Before,
+  each run overwrote `<prefix>_coverage.txt` and `<prefix>_distances.txt` (#113).
+- **`SeriesReader.Result.getSkipped()` keeps the first 100 skipped rows;** the new
+  `getSkippedCount()` counts them all. Before, every skipped row was kept (#115).
 
 ### Fixed
 - **`AnomalyAlgorithm.fromValue(String)`** accepts `HOTSAX` in any case, as `-alg` does; the old
   name `hotsaxtrie` still works (#113).
+- **The GUI no longer writes `density_curve.txt` unasked.** It wrote the rule density curve to
+  `density_curve.txt` in the working directory each time the rule density view opened, and
+  followed a symlink of that name. The file name now starts empty, like the other output names,
+  and nothing is written while it is empty or blank. To get the file back, enter a name under
+  Settings → GrammarViz options → "Rule density curve filename:" (`RCode/ecg0606_density.R`
+  reads `../density_curve.txt`) (#115).
+- **Skipped rows in the CLI log.** The three CLIs logged a skipped row's first token as it was,
+  so a data file could send escape sequences (ANSI colour, a window title) to the terminal. A
+  control character is now logged as `?`, a token is cut at 80 characters with `...`, and after
+  the first 10 skipped rows one line gives the total (#115).
+- **Long lines in a series file.** `SeriesReader` split each whole line to take its first
+  column, so one 16 MB line of many columns exhausted a 128 MB heap. It now reads the first
+  token and drops the rest of the line. A first token longer than 4096 characters is skipped as
+  not a number (#115).
+- **A UTF-8 byte-order mark** at the start of a series file no longer makes the first value a
+  skipped row (#113).
+- **The `-o` side files** are closed when a write fails, and are written as UTF-8 (#115).
 
 ### Other
 - **Tests:** a test pins the left edge `pos - len` of RRA's exclusion zone (#110).

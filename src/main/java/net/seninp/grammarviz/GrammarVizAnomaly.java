@@ -59,6 +59,10 @@ public class GrammarVizAnomaly {
   final static Charset DEFAULT_CHARSET = StandardCharsets.UTF_8;
   private static final String CR = "\n";
 
+  /** The -o prefix suffixes of EXPERIMENT's four RRAPRUNED runs, in run order. */
+  private static final String[] EXPERIMENT_OUTPUT_SUFFIXES = { "min_grammar",
+      "min_pruned_grammar", "covered_min_grammar", "covered_min_pruned_grammar" };
+
   // workers
   //
   private static TSProcessor tp = new TSProcessor();
@@ -190,11 +194,22 @@ public class GrammarVizAnomaly {
    * True for the algorithms that write the -o files: every RRA variant.
    *
    * @param algorithm the -alg value.
-   * @return true if the algorithm writes prefix_coverage.txt and prefix_distances.txt.
+   * @return true if the algorithm writes the -o side files, _coverage.txt and _distances.txt.
    */
   static boolean writesOutputFiles(AnomalyAlgorithm algorithm) {
     return !(AnomalyAlgorithm.HOTSAX.equals(algorithm)
         || AnomalyAlgorithm.BRUTEFORCE.equals(algorithm));
+  }
+
+  /**
+   * The -o prefix of one EXPERIMENT run.
+   *
+   * @param outputPrefix the -o value, empty for no side files.
+   * @param suffix one of {@link #EXPERIMENT_OUTPUT_SUFFIXES}.
+   * @return {@code <outputPrefix>_<suffix>}, or empty if outputPrefix is empty.
+   */
+  private static String experimentPrefix(String outputPrefix, String suffix) {
+    return outputPrefix.isEmpty() ? "" : outputPrefix + "_" + suffix;
   }
 
   /**
@@ -209,8 +224,17 @@ public class GrammarVizAnomaly {
     CliChecks.checkInput(GrammarVizAnomalyParameters.IN_FILE);
     String prefix = GrammarVizAnomalyParameters.OUT_FILE;
     if (!prefix.isEmpty() && writesOutputFiles(GrammarVizAnomalyParameters.ALGORITHM)) {
-      CliChecks.checkOutput(prefix + "_coverage.txt");
-      CliChecks.checkOutput(prefix + "_distances.txt");
+      if (AnomalyAlgorithm.EXPERIMENT.equals(GrammarVizAnomalyParameters.ALGORITHM)) {
+        for (String suffix : EXPERIMENT_OUTPUT_SUFFIXES) {
+          String p = experimentPrefix(prefix, suffix);
+          CliChecks.checkOutput(p + "_coverage.txt");
+          CliChecks.checkOutput(p + "_distances.txt");
+        }
+      }
+      else {
+        CliChecks.checkOutput(prefix + "_coverage.txt");
+        CliChecks.checkOutput(prefix + "_distances.txt");
+      }
     }
 
     // read the file
@@ -409,7 +433,8 @@ public class GrammarVizAnomaly {
     int alphabetSize = res.get(0).getAlphabet();
 
     findRRAPruned(ts, windowSize, paaSize, alphabetSize, saxNRStrategy, discordsToReport,
-        giImplementation, outputPrefix, normalizationThreshold);
+        giImplementation, experimentPrefix(outputPrefix, EXPERIMENT_OUTPUT_SUFFIXES[0]),
+        normalizationThreshold);
 
     Collections.sort(res, new ReducedGrammarSizeSorter());
 
@@ -421,7 +446,8 @@ public class GrammarVizAnomaly {
     alphabetSize = res.get(0).getAlphabet();
 
     findRRAPruned(ts, windowSize, paaSize, alphabetSize, saxNRStrategy, discordsToReport,
-        giImplementation, outputPrefix, normalizationThreshold);
+        giImplementation, experimentPrefix(outputPrefix, EXPERIMENT_OUTPUT_SUFFIXES[1]),
+        normalizationThreshold);
 
     double threshold = 0.99;
     ArrayList<SampledPoint> resCovered = poolAtCoverageThreshold(res, threshold);
@@ -437,7 +463,8 @@ public class GrammarVizAnomaly {
     alphabetSize = resCovered.get(0).getAlphabet();
 
     findRRAPruned(ts, windowSize, paaSize, alphabetSize, saxNRStrategy, discordsToReport,
-        giImplementation, outputPrefix, normalizationThreshold);
+        giImplementation, experimentPrefix(outputPrefix, EXPERIMENT_OUTPUT_SUFFIXES[2]),
+        normalizationThreshold);
 
     Collections.sort(resCovered, new ReducedGrammarSizeSorter());
 
@@ -449,7 +476,8 @@ public class GrammarVizAnomaly {
     alphabetSize = resCovered.get(0).getAlphabet();
 
     findRRAPruned(ts, windowSize, paaSize, alphabetSize, saxNRStrategy, discordsToReport,
-        giImplementation, outputPrefix, normalizationThreshold);
+        giImplementation, experimentPrefix(outputPrefix, EXPERIMENT_OUTPUT_SUFFIXES[3]),
+        normalizationThreshold);
 
   }
 
@@ -683,68 +711,74 @@ public class GrammarVizAnomaly {
         + SAXProcessor.timeToString(start, end) + CR);
 
     // THE DISCORD SEARCH IS DONE RIGHT HERE
-    // BELOW IS THE CODE WHICH WRITES THE CURVE AND THE DISTANCE FILE ON FILESYSTEM
-    //
     if (!(outputPrefix.isEmpty())) {
+      writeSideFiles(outputPrefix, ts, coverageArray, intervals);
+    }
+  }
 
-      // write the coverage array
-      //
-      BufferedWriter bw = new BufferedWriter( // NOPMD - CloseResource; file frozen pending prior uncommitted fix
-          new FileWriter(new File(outputPrefix + "_coverage.txt")));
+  /**
+   * Writes {@code <outputPrefix>_coverage.txt}, the rule coverage of each point, and
+   * {@code <outputPrefix>_distances.txt}, one line {@code position,distance,length} per point: the
+   * Euclidean distance from the interval that starts there to its nearest neighbour more than a
+   * window away, and the interval's length. A point where no interval starts, or whose intervals
+   * have no such neighbour, gets {@code 0.0,0.0}; of several intervals that share a start, the
+   * one with the largest distance is written, of equal distances the first in the list. Sorts
+   * {@code intervals} by start, keeping the list order of equal starts.
+   *
+   * @param outputPrefix the file prefix.
+   * @param ts the time series.
+   * @param coverageArray per-point rule coverage counts.
+   * @param intervals the candidate intervals.
+   * @throws Exception if computing distances or writing fails.
+   */
+  static void writeSideFiles(String outputPrefix, double[] ts, int[] coverageArray,
+      List<RuleInterval> intervals) throws Exception {
+
+    try (BufferedWriter bw = new BufferedWriter(
+        new FileWriter(new File(outputPrefix + "_coverage.txt"), StandardCharsets.UTF_8))) {
       for (int i : coverageArray) {
         bw.write(i + "\n");
       }
-      bw.close();
+    }
 
-      Collections.sort(intervals, new Comparator<RuleInterval>() {
-        public int compare(RuleInterval c1, RuleInterval c2) {
-          if (c1.getStart() > c2.getStart()) {
-            return 1;
-          }
-          else if (c1.getStart() < c2.getStart()) {
-            return -1;
-          }
-          return 0;
-        }
-      });
+    intervals.sort(Comparator.comparingInt(RuleInterval::getStart));
 
-      // now lets find all the distances to non-self match
-      //
-      double[] distances = new double[ts.length];
-      double[] widths = new double[ts.length];
+    double[] distances = new double[ts.length];
+    double[] widths = new double[ts.length];
 
-      for (RuleInterval ri : intervals) {
+    for (RuleInterval ri : intervals) {
 
-        int ruleStart = ri.getStart();
-        int ruleEnd = ruleStart + ri.getLength();
-        int window = ruleEnd - ruleStart;
+      int ruleStart = ri.getStart();
+      int window = ri.getLength();
 
-        double[] cw = tp.subseriesByCopy(ts, ruleStart, ruleStart + window);
+      double[] cw = tp.subseriesByCopy(ts, ruleStart, ruleStart + window);
 
-        double cwNNDist = Double.MAX_VALUE;
+      double cwNNDist = Double.MAX_VALUE;
 
-        // this effectively finds the furthest hit
-        //
-        for (int j = 0; j <= ts.length - window; j++) {
-          if (Math.abs(ruleStart - j) > window) {
-            double[] currentSubsequence = tp.subseriesByCopy(ts, j, j + window);
-            double dist = ed.distance(cw, currentSubsequence);
-            if (dist < cwNNDist) {
-              cwNNDist = dist;
-            }
+      for (int j = 0; j <= ts.length - window; j++) {
+        if (Math.abs(ruleStart - j) > window) {
+          double[] currentSubsequence = tp.subseriesByCopy(ts, j, j + window);
+          double dist = ed.distance(cw, currentSubsequence);
+          if (dist < cwNNDist) {
+            cwNNDist = dist;
           }
         }
+      }
 
+      // no neighbour more than a window away: nothing to write; of several intervals that
+      // share a start, the one farthest from its neighbour is written
+      if (cwNNDist < Double.MAX_VALUE
+          && (0 == widths[ruleStart] || cwNNDist > distances[ruleStart])) {
         distances[ruleStart] = cwNNDist;
         widths[ruleStart] = ri.getLength();
       }
+    }
 
-      bw = new BufferedWriter(
-          new FileWriter(new File(outputPrefix + "_distances.txt")));
+    try (BufferedWriter bw = new BufferedWriter(
+        new FileWriter(new File(outputPrefix + "_distances.txt"), StandardCharsets.UTF_8))) {
       for (int i = 0; i < distances.length; i++) {
         bw.write(i + "," + distances[i] + "," + widths[i] + "\n");
       }
-      bw.close();
     }
   }
 
@@ -823,68 +857,8 @@ public class GrammarVizAnomaly {
         + SAXProcessor.timeToString(start, end) + CR);
 
     // THE DISCORD SEARCH IS DONE RIGHT HERE
-    // BELOW IS THE CODE WHICH WRITES THE CURVE AND THE DISTANCE FILE ON FILESYSTEM
-    //
     if (!(outputPrefix.isEmpty())) {
-
-      // write the coverage array
-      //
-      BufferedWriter bw = new BufferedWriter( // NOPMD - CloseResource; file frozen pending prior uncommitted fix
-          new FileWriter(new File(outputPrefix + "_coverage.txt")));
-      for (int i : coverageArray) {
-        bw.write(i + "\n");
-      }
-      bw.close();
-
-      Collections.sort(intervals, new Comparator<RuleInterval>() {
-        public int compare(RuleInterval c1, RuleInterval c2) {
-          if (c1.getStart() > c2.getStart()) {
-            return 1;
-          }
-          else if (c1.getStart() < c2.getStart()) {
-            return -1;
-          }
-          return 0;
-        }
-      });
-
-      // now lets find all the distances to non-self match
-      //
-      double[] distances = new double[ts.length];
-      double[] widths = new double[ts.length];
-
-      for (RuleInterval ri : intervals) {
-
-        int ruleStart = ri.getStart();
-        int ruleEnd = ruleStart + ri.getLength();
-        int window = ruleEnd - ruleStart;
-
-        double[] cw = tp.subseriesByCopy(ts, ruleStart, ruleStart + window);
-
-        double cwNNDist = Double.MAX_VALUE;
-
-        // this effectively finds the furthest hit
-        //
-        for (int j = 0; j <= ts.length - window; j++) {
-          if (Math.abs(ruleStart - j) > window) {
-            double[] currentSubsequence = tp.subseriesByCopy(ts, j, j + window);
-            double dist = ed.distance(cw, currentSubsequence);
-            if (dist < cwNNDist) {
-              cwNNDist = dist;
-            }
-          }
-        }
-
-        distances[ruleStart] = cwNNDist;
-        widths[ruleStart] = ri.getLength();
-      }
-
-      bw = new BufferedWriter(
-          new FileWriter(new File(outputPrefix + "_distances.txt")));
-      for (int i = 0; i < distances.length; i++) {
-        bw.write(i + "," + distances[i] + "," + widths[i] + "\n");
-      }
-      bw.close();
+      writeSideFiles(outputPrefix, ts, coverageArray, intervals);
     }
   }
 

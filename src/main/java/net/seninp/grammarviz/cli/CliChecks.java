@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.List;
 import org.slf4j.Logger;
 import net.seninp.util.SeriesReader;
 
@@ -14,6 +15,12 @@ import net.seninp.util.SeriesReader;
  * CliChecks (rulings 39 and 75).
  */
 public final class CliChecks {
+
+  /** The number of skipped rows logged one by one. */
+  static final int MAX_LOGGED_SKIPPED_ROWS = 10;
+
+  /** The number of characters of a skipped token that are logged. */
+  static final int MAX_LOGGED_TOKEN_LENGTH = 80;
 
   private CliChecks() {
   }
@@ -77,8 +84,11 @@ public final class CliChecks {
 
   /**
    * Reads the series with {@link SeriesReader}: missing values are NaN, infinite values are
-   * rejected, and each other row that is not a number is skipped with one INFO line, as
-   * jmotif-sax's TSProcessor.readTS logged it.
+   * rejected, and each other row that is not a number is skipped. The first
+   * {@value #MAX_LOGGED_SKIPPED_ROWS} skipped rows get one INFO line each, as jmotif-sax's
+   * TSProcessor.readTS logged them, with the token passed through {@link #sanitizeToken(String)},
+   * so a data file cannot send escape sequences to the terminal; one more line gives the count
+   * when there are more.
    *
    * @param name the input file name.
    * @param logger the CLI's logger.
@@ -88,11 +98,39 @@ public final class CliChecks {
    */
   public static double[] readSeries(String name, Logger logger) throws IOException {
     SeriesReader.Result res = SeriesReader.read(Paths.get(name), 0);
-    for (SeriesReader.SkippedRow row : res.getSkipped()) {
-      logger.info("Skipping the row " + row.getPosition() + " with value \"" + row.getToken()
-          + "\"");
+    List<SeriesReader.SkippedRow> skipped = res.getSkipped();
+    int logged = Math.min(skipped.size(), MAX_LOGGED_SKIPPED_ROWS);
+    for (int i = 0; i < logged; i++) {
+      SeriesReader.SkippedRow row = skipped.get(i);
+      logger.info("Skipping the row " + row.getPosition() + " with value \""
+          + sanitizeToken(row.getToken()) + "\"");
+    }
+    if (res.getSkippedCount() > logged) {
+      logger.info("Skipped " + res.getSkippedCount() + " rows that are not numbers, the first "
+          + logged + " listed above");
     }
     return res.getSeries();
+  }
+
+  /**
+   * The token as it may be logged: each ISO control character (C0, DEL, C1) becomes {@code ?},
+   * and a token longer than {@value #MAX_LOGGED_TOKEN_LENGTH} characters is cut there and ends
+   * with {@code ...}.
+   *
+   * @param token a token from an input file.
+   * @return the token to log.
+   */
+  static String sanitizeToken(String token) {
+    int limit = Math.min(token.length(), MAX_LOGGED_TOKEN_LENGTH);
+    StringBuilder sb = new StringBuilder(limit + 3);
+    for (int i = 0; i < limit; i++) {
+      char c = token.charAt(i);
+      sb.append(Character.isISOControl(c) ? '?' : c);
+    }
+    if (token.length() > MAX_LOGGED_TOKEN_LENGTH) {
+      sb.append("...");
+    }
+    return sb.toString();
   }
 
   /**

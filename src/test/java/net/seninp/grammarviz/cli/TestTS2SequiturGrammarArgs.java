@@ -108,4 +108,18 @@ public class TestTS2SequiturGrammarArgs {
     assertTrue(TS2SequiturGrammar.parseArgs(new String[] { "-d", "data/ecg0606_1.csv", "-o",
         "target/ts2grammar-args-test.txt", "-w", "100", "-p", "8", "-a", "4" }));
   }
+
+  @Test
+  public void testNumWorkersIsValidated() {
+    for (String bad : new String[] { "0", "-1", "-100", "257", "1000000" }) {
+      ParameterException e = assertThrows(bad, ParameterException.class,
+          () -> TS2SequiturGrammar.parseArgs(new String[] { "-d", "data/ecg0606_1.csv", "-o",
+              "target/ts2grammar-args-test.txt", "--num-workers", bad }));
+      assertEquals("the number of workers must be in 1..256, got " + bad, e.getMessage());
+    }
+    for (String good : new String[] { "1", "4", "256" }) {
+      assertTrue(good, TS2SequiturGrammar.parseArgs(new String[] { "-d", "data/ecg0606_1.csv",
+          "-o", "target/ts2grammar-args-test.txt", "--num-workers", good }));
+    }
+  }
 }

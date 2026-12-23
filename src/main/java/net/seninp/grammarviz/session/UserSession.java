@@ -2,15 +2,11 @@ package net.seninp.grammarviz.session;
 
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
-import java.io.File;
-import java.io.IOException;
 import java.util.ArrayList;
 import net.seninp.gi.GIAlgorithm;
 import net.seninp.grammarviz.logic.CoverageCountStrategy;
 import net.seninp.grammarviz.logic.GrammarVizChartData;
 import net.seninp.jmotif.sax.NumerosityReductionStrategy;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Keeps user parameters organized.
@@ -19,8 +15,6 @@ import org.slf4j.LoggerFactory;
  * 
  */
 public class UserSession {
-
-  private static final Logger LOGGER = LoggerFactory.getLogger(UserSession.class);
 
   /** Params change event. */
   public static final String PARAMS_CHANGED_EVENT = "parameters_changed";
@@ -83,18 +77,6 @@ public class UserSession {
     this.normalizationThreshold = DEFAULT_NORMALIZATION_THRESHOLD_VALUE;
     this.giAlgorithm = DEFAULT_GI_ALGORITHM;
     this.countStrategy = DEFAULT_COUNT_STRATEGY;
-
-    // attempt to fill the rule coverage name automatically
-    //
-    String filename = "";
-    try {
-      String currentPath = new File(".").getCanonicalPath();
-      filename = currentPath + File.separator + "density_curve.txt";
-    }
-    catch (IOException e) {
-      LOGGER.error("unable to find out the current path", e);
-    }
-    this.ruleDensityOutputFileName = filename;
   }
 
   /**

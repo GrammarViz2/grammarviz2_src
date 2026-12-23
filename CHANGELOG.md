@@ -5,6 +5,9 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+Master builds as `3.2.1-SNAPSHOT` until the next release, so a local `mvn install` of
+master cannot be mistaken for the released jar.
+
 ## [3.2.0] — 2026-12-23
 
 Compared with 3.1.0.
@@ -33,15 +36,17 @@ Compared with 3.1.0.
   seriesLength, windowSize, paaSize)`. No deprecated overload is kept: one without the window
   cannot apply the rule and would return the old results without a warning. Code that calls a
   removed overload does not compile against 3.2.0. After chunking, pass window 0 (#107).
+- **New:** `GrammarVizAnomaly.noUncoveredCandidateMessage(coverageArray)` returns the log
+  sentence for a walk that left no gap as a candidate (#107).
 
 ### Fixed
 - **RRA log lines:** "the whole timeseries is covered by rule intervals" prints only when it is
-  true; when gaps exist but none is long enough, the CLI and the GUI say so. The CLI's `found N
-  …` line now says the gaps are the ones kept as candidates (#107).
+  true; when gaps exist but none is long enough, the CLI and the GUI say so. The CLI's
+  `found N …` line now says the gaps are the ones kept as candidates (#107).
 - **About dialog:** the RRA citation no longer lists an author who is not on the paper (#106).
 
 ### Other
-- **README** brought up to date and reordered (#106, #114).
+- **README:** brought up to date and reordered (#106, #114).
 - **Build:** maven-surefire-plugin 3.6.1 → 3.7.0 (#105).
 - **Dependencies:** unchanged, jmotif-sax 2.1.0 and jmotif-gi 2.2.0.
 - **Version:** 3.2.0. Between 3.1.0 and this release master was `3.1.1-SNAPSHOT` (#104).

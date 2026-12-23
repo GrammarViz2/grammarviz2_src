@@ -56,4 +56,14 @@ public class TestRRASpanCacheBudget {
         series.length, 100, 4).getIntervals();
     RRAImplementation.series2RRAAnomalies(series, 1, intervals, 0.01, new Random(0), -1);
   }
+
+  @Test(expected = IllegalArgumentException.class)
+  public void rejectsNaNBudget() throws Exception {
+    double[] series = RRATestSupport.loadSeries("src/resources/test-data/ecg0606_1.csv", 0);
+    GrammarRules rules = RRATestSupport.inferGrammar(GIAlgorithm.REPAIR, series, 100, 4, 4,
+        NumerosityReductionStrategy.NONE, 0.01);
+    ArrayList<RuleInterval> intervals = RRAIntervalBuilder.buildFromGrammarRules(rules,
+        series.length, 100, 4).getIntervals();
+    RRAImplementation.series2RRAAnomalies(series, 1, intervals, 0.01, new Random(0), Double.NaN);
+  }
 }

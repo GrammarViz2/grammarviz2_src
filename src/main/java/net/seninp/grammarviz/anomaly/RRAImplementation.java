@@ -58,8 +58,10 @@ public class RRAImplementation {
    * @param discordCollectionSize How many discords to find.
    * @param intervals The intervals. In our implementation these come from the set of Sequitur
    * grammar rules.
-   * @param zNormThreshold - the normalization threshold (dstance).
+   * @param zNormThreshold the z-normalization threshold, finite and {@code > 0}.
    * @return Discords.
+   * @throws IllegalArgumentException as {@link #series2RRAAnomalies(double[], int, ArrayList,
+   *     double, Random, double)}.
    * @throws Exception If error occurs.
    */
   public static DiscordRecords series2RRAAnomalies(double[] series, int discordCollectionSize,
@@ -80,9 +82,11 @@ public class RRAImplementation {
    * @param series the input timeseries.
    * @param discordCollectionSize the number of discords to report.
    * @param intervals the candidate rule intervals.
-   * @param zNormThreshold the z-normalization threshold.
+   * @param zNormThreshold the z-normalization threshold, finite and {@code > 0}.
    * @param rnd the random source for the visit-order shuffle.
    * @return the discords collection.
+   * @throws IllegalArgumentException as {@link #series2RRAAnomalies(double[], int, ArrayList,
+   *     double, Random, double)}.
    * @throws Exception if error occurs.
    */
   public static DiscordRecords series2RRAAnomalies(double[] series, int discordCollectionSize,
@@ -112,15 +116,17 @@ public class RRAImplementation {
    * @param series the input timeseries.
    * @param discordCollectionSize the number of discords to report.
    * @param intervals the candidate rule intervals.
-   * @param zNormThreshold the z-normalization threshold.
+   * @param zNormThreshold the z-normalization threshold, finite and {@code > 0}. At 0 or below
+   *     (-Infinity included) a flat span would be divided by its zero deviation; at NaN or
+   *     +Infinity every span would count as zeros and no discord would be found.
    * @param rnd the random source for the visit-order shuffle.
    * @param spanCacheMb the span-cache budget in MiB ({@code >= 0}).
    * @return the discords collection, an {@link RRADiscordRecords}, whose
    *     {@link RRADiscordRecords#getToleranceStopMessage()} gives the log sentence when the
    *     tolerance stopped the search.
    * @throws IllegalArgumentException if the discord count is below 1, the budget is negative or
-   *     NaN, every value of the series is NaN, a value is infinite, or a value filled in for a NaN
-   *     overflows to an infinity.
+   *     NaN, the threshold is not a finite number greater than 0, every value of the series is
+   *     NaN, a value is infinite, or a value filled in for a NaN overflows to an infinity.
    * @throws Exception if error occurs.
    */
   public static DiscordRecords series2RRAAnomalies(double[] series, int discordCollectionSize,
@@ -135,12 +141,36 @@ public class RRAImplementation {
       throw new IllegalArgumentException(
           "spanCacheMb must be >= 0 (Double.POSITIVE_INFINITY for no cap): " + spanCacheMb);
     }
+    TSProcessor.checkNormalizationThreshold(zNormThreshold);
 
     long gStart = System.currentTimeMillis();
 
     // the callers impute before building the intervals; this keeps a direct call from comparing
     // NaN spans: the span cache PAA-reduces and z-normalizes the series as it is
     series = NaNImputation.interpolateNaN(series);
+
+    // z-normalized spans, shared by every discord of this search
+    SpanCache spanCache = new SpanCache(series, zNormThreshold, spanCacheMb * 1024 * 1024);
+    return searchWithSpanCache(series, discordCollectionSize, intervals, rnd, spanCache, gStart);
+  }
+
+  /**
+   * The search loop of {@link #series2RRAAnomalies(double[], int, ArrayList, double, Random,
+   * double)} on checked arguments and an imputed series, with the span cache given by the caller
+   * so a test can read its counters.
+   *
+   * @param series the imputed series.
+   * @param discordCollectionSize the number of discords to report, at least 1.
+   * @param intervals the candidate rule intervals.
+   * @param rnd the random source for the visit-order shuffle.
+   * @param spanCache the span cache for this search.
+   * @param gStart the start time of the search, for the log.
+   * @return the discords collection.
+   * @throws Exception if error occurs.
+   */
+  static RRADiscordRecords searchWithSpanCache(double[] series, int discordCollectionSize,
+      ArrayList<RuleInterval> intervals, Random rnd, SpanCache spanCache, long gStart)
+      throws Exception {
 
     // resulting discords collection
     RRADiscordRecords discords = new RRADiscordRecords();
@@ -156,9 +186,6 @@ public class RRAImplementation {
     // rulings 36 and 47: which intervals may be reported
     boolean[] eligible = eligibleCandidates(intervals);
 
-    // z-normalized spans, shared by every discord of this search
-    SpanCache spanCache = new SpanCache(series, zNormThreshold, spanCacheMb * 1024 * 1024);
-
     // we conduct the search until the number of discords is less than desired
     //
     while (discords.getSize() < discordCollectionSize) {
@@ -168,7 +195,7 @@ public class RRAImplementation {
 
       long start = System.currentTimeMillis();
       DiscordRecord bestDiscord = findBestDiscordForIntervals(series, intervals, registry,
-          zNormThreshold, rnd, spanCache, eligible);
+          spanCache.threshold, rnd, spanCache, eligible);
       long end = System.currentTimeMillis();
 
       // a repeating pattern: the distance is round-off, not a discord
@@ -227,8 +254,10 @@ public class RRAImplementation {
    * @param series the data.
    * @param globalIntervals set of intervals.
    * @param registry the registry for track keeping.
-   * @param zNormThreshold normalization threshold value.
+   * @param zNormThreshold normalization threshold value, finite and {@code > 0}.
    * @return the best discord.
+   * @throws IllegalArgumentException as {@link #findBestDiscordForIntervals(double[], ArrayList,
+   *     HashSet, double, Random)}.
    * @throws Exception if error occurs.
    */
   public static DiscordRecord findBestDiscordForIntervals(double[] series,
@@ -246,16 +275,18 @@ public class RRAImplementation {
    * @param series the data.
    * @param globalIntervals set of intervals.
    * @param registry the registry for track keeping.
-   * @param zNormThreshold normalization threshold value.
+   * @param zNormThreshold normalization threshold value, finite and {@code > 0}.
    * @param rnd the random source for the visit-order shuffle.
    * @return the best discord.
-   * @throws IllegalArgumentException if every value of the series is NaN, a value is infinite, or
-   *     a value filled in for a NaN overflows to an infinity.
+   * @throws IllegalArgumentException if the threshold is not a finite number greater than 0,
+   *     every value of the series is NaN, a value is infinite, or a value filled in for a NaN
+   *     overflows to an infinity.
    * @throws Exception if error occurs.
    */
   public static DiscordRecord findBestDiscordForIntervals(double[] series,
       ArrayList<RuleInterval> globalIntervals, HashSet<Integer> registry, double zNormThreshold,
       Random rnd) throws Exception {
+    TSProcessor.checkNormalizationThreshold(zNormThreshold);
     // the spans are PAA-reduced and z-normalized by code that takes NaN as it is
     double[] imputed = NaNImputation.interpolateNaN(series);
     return findBestDiscordForIntervals(imputed, globalIntervals, registry, zNormThreshold, rnd,
@@ -570,7 +601,7 @@ public class RRAImplementation {
    * every call, so the distances are bit-identical. Bounded by a memory budget: once the next span
    * would exceed it, new spans are computed on every call and only stored ones are reused.
    */
-  private static final class SpanCache {
+  static final class SpanCache {
     /** Bytes per entry beyond the arrays' data: key, record, map node, array headers. */
     private static final long ENTRY_OVERHEAD = 128;
 
@@ -578,12 +609,29 @@ public class RRAImplementation {
     private final double threshold;
     private final double budgetBytes;
     private double usedBytes;
+    private long hits;
+    private long misses;
     private final HashMap<SpanKey, double[]> spans = new HashMap<SpanKey, double[]>();
 
     SpanCache(double[] series, double threshold, double budgetBytes) {
       this.series = series;
       this.threshold = threshold;
       this.budgetBytes = budgetBytes;
+    }
+
+    /** Lookups served from the cache, for the tests. */
+    long getHits() {
+      return hits;
+    }
+
+    /** Lookups that computed the span, stored or not, for the tests. */
+    long getMisses() {
+      return misses;
+    }
+
+    /** Spans stored, for the tests. */
+    int size() {
+      return spans.size();
     }
 
     /**
@@ -594,6 +642,7 @@ public class RRAImplementation {
       SpanKey key = new SpanKey(start, end, len);
       double[] span = spans.get(key);
       if (null == span) {
+        misses++;
         double[] values = Arrays.copyOfRange(series, start, end);
         if (len < values.length) {
           values = tp.paa(values, len);
@@ -605,6 +654,9 @@ public class RRAImplementation {
           spans.put(key, span);
           usedBytes += size;
         }
+      }
+      else {
+        hits++;
       }
       return span;
     }

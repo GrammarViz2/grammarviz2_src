@@ -100,4 +100,38 @@ public class TestRRAExclusionZone {
     assertEquals(300, d.get(0).getLength());
     assertEquals(-1, d.get(0).getRuleId());
   }
+
+  /**
+   * Issue #110: after a discord at [pos, pos + len), the exclusion zone is [pos - len, pos + len),
+   * inclusive of its left edge pos - len. A candidate starting exactly at pos - len (400 = 450 - 50)
+   * must not be reported as the second discord.
+   */
+  @Test
+  public void leftEdgeOfExclusionZoneExcludesCandidateAtPosMinusLen() throws Exception {
+    Random r = new Random(1);
+    double[] series = new double[600];
+    for (int i = 0; i < series.length; i++) {
+      series[i] = Math.sin(i * 2 * Math.PI / PERIOD) + 0.05 * r.nextGaussian();
+    }
+    // top discord: ramp in [450, 500)
+    for (int i = 450; i < 500; i++) {
+      series[i] = (i - 450) / 10.0;
+    }
+    // a bump inside [400, 450), the interval whose start 400 is the left edge 450 - 50
+    for (int i = 410; i < 440; i++) {
+      series[i] += 1.5;
+    }
+    ArrayList<RuleInterval> intervals = new ArrayList<>();
+    int id = 1;
+    for (int start = 0; start + PERIOD <= series.length; start += PERIOD) {
+      intervals.add(interval(id++, start, start + PERIOD, 1));
+    }
+
+    DiscordRecords d = RRAImplementation.series2RRAAnomalies(series, 2, intervals, 0.01,
+        new Random(7), 64);
+    assertEquals(d.toString(), 2, d.getSize());
+    assertEquals(450, d.get(0).getPosition());
+    // the next best candidate, for this noise seed
+    assertEquals(100, d.get(1).getPosition());
+  }
 }

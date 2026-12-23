@@ -1,6 +1,7 @@
 package net.seninp.grammarviz.anomaly;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Random;
@@ -55,5 +56,30 @@ public class TestRRASpanCacheBudget {
     ArrayList<RuleInterval> intervals = RRAIntervalBuilder.buildFromGrammarRules(rules,
         series.length, 100, 4).getIntervals();
     RRAImplementation.series2RRAAnomalies(series, 1, intervals, 0.01, new Random(0), -1);
+  }
+
+  @Test
+  public void spanCacheRecordsHitsWhenBudgetIsPositiveAndNoneWhenDisabled() throws Exception {
+    double[] series = RRATestSupport.loadSeries("src/resources/test-data/ecg0606_1.csv", 0);
+    GrammarRules rules = RRATestSupport.inferGrammar(GIAlgorithm.REPAIR, series, 100, 4, 4,
+        NumerosityReductionStrategy.NONE, 0.01);
+    ArrayList<RuleInterval> intervals = RRAIntervalBuilder.buildFromGrammarRules(rules,
+        series.length, 100, 4).getIntervals();
+
+    RRAImplementation.SpanCache enabled = new RRAImplementation.SpanCache(series, 0.01,
+        1.0 * 1024 * 1024);
+    RRAImplementation.searchWithSpanCache(series, 3, intervals, new Random(0), enabled,
+        System.currentTimeMillis());
+    assertTrue("expected cached entries, got " + enabled.size(), enabled.size() > 0);
+    assertTrue("expected cache hits, got " + enabled.getHits(), enabled.getHits() > 0);
+
+    RRAImplementation.SpanCache disabled = new RRAImplementation.SpanCache(series, 0.01, 0.0);
+    RRAImplementation.searchWithSpanCache(series, 3, intervals, new Random(0), disabled,
+        System.currentTimeMillis());
+    assertEquals(0, disabled.size());
+    assertEquals(0L, disabled.getHits());
+    assertTrue("expected cache misses, got " + disabled.getMisses(), disabled.getMisses() > 0);
+    // same seed, same lookups: every lookup is a hit or a miss
+    assertEquals(disabled.getMisses(), enabled.getHits() + enabled.getMisses());
   }
 }

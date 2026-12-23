@@ -42,7 +42,7 @@ public enum AnomalyAlgorithm {
     if (value.equalsIgnoreCase("bruteforce")) {
       return AnomalyAlgorithm.BRUTEFORCE;
     }
-    else if (value.equalsIgnoreCase("hotsaxtrie")) {
+    else if (value.equalsIgnoreCase("hotsax") || value.equalsIgnoreCase("hotsaxtrie")) {
       return AnomalyAlgorithm.HOTSAX;
     }
     else if (value.equalsIgnoreCase("rra")) {

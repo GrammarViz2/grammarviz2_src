@@ -8,6 +8,27 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 Master builds as `3.2.1-SNAPSHOT` until the next release, so a local `mvn install` of
 master cannot be mistaken for the released jar.
 
+### Interface changes
+- **RRA rejects a bad normalization threshold.** The three `RRAImplementation.series2RRAAnomalies`
+  overloads and the two public `findBestDiscordForIntervals` overloads throw
+  `IllegalArgumentException` when `zNormThreshold` is 0, negative, NaN or infinite, with the
+  CLIs' message "normalization threshold must be finite and > 0, got …". Before, 0 and negative
+  values let flat spans be divided by a zero deviation, which dropped discords or changed their
+  distances, and NaN or +Infinity found no discord. The threshold is checked after the discord
+  count and the budget and before the series: its error comes before any error about the series,
+  and with an empty interval list the call throws instead of returning no discord. The CLIs and
+  the GUI already rejected these values, so their results do not change (#109).
+
+### Fixed
+- **`AnomalyAlgorithm.fromValue(String)`** accepts `HOTSAX` in any case, as `-alg` does; the old
+  name `hotsaxtrie` still works (#113).
+
+### Other
+- **Tests:** a test pins the left edge `pos - len` of RRA's exclusion zone (#110).
+  `TestRRAMemoryLean` checks the interval builder's output against the rules, a new test checks
+  that the span cache is hit and that a zero budget stores nothing, and an unreachable line in
+  `TestRRAanomaly` is gone (#113).
+
 ## [3.2.0] — 2026-12-23
 
 Compared with 3.1.0.

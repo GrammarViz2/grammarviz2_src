@@ -537,8 +537,11 @@ public class GrammarvizChartPanel extends JPanel
   }
 
   private void saveRuleDensityCurve(int[] coverageArray) {
-    final int[] snapshot = Arrays.copyOf(coverageArray, coverageArray.length);
     final String filename = session.ruleDensityOutputFileName;
+    if (null == filename || filename.trim().isEmpty()) {
+      return;
+    }
+    final int[] snapshot = Arrays.copyOf(coverageArray, coverageArray.length);
     Thread writer = new Thread(() -> {
       try (BufferedWriter bw = new BufferedWriter(new FileWriter(new File(filename)))) {
         for (int c : snapshot) {

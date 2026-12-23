@@ -23,8 +23,15 @@ import java.util.regex.Pattern;
  * (ruling 24).</li>
  * <li>Any other first token that {@link Double#parseDouble(String)} does not read, such as a
  * header or a comma-separated row, is skipped: it takes no position, so later values move up by
- * one. The caller says how it reports the skipped rows.</li>
+ * one. So is a first token longer than {@value #MAX_TOKEN_LENGTH} characters. The result keeps
+ * the first {@value #MAX_SKIPPED_SAMPLE} skipped rows and counts them all; the caller says how it
+ * reports them.</li>
+ * <li>A UTF-8 byte-order mark at the start of the file is dropped.</li>
  * </ul>
+ *
+ * <p>
+ * Only the first token of a line is kept in memory, so a long line of many columns does not
+ * exhaust the heap.
  *
  * <p>
  * jmotif-sax's {@code TSProcessor.readTS}, which the CLIs used before, skipped blank lines and
@@ -34,6 +41,12 @@ public final class SeriesReader {
 
   /** Infinity as text, in any case, with an optional sign: inf, -Inf, +Infinity, INF. */
   private static final Pattern INFINITY = Pattern.compile("[+-]?(?i:inf|infinity)");
+
+  /** The number of skipped rows {@link Result#getSkipped()} keeps. */
+  static final int MAX_SKIPPED_SAMPLE = 100;
+
+  /** The longest first token read; a longer one is skipped, and only this much of it is kept. */
+  static final int MAX_TOKEN_LENGTH = 4096;
 
   private SeriesReader() {
   }
@@ -71,10 +84,12 @@ public final class SeriesReader {
   public static final class Result {
     private final double[] series;
     private final List<SkippedRow> skipped;
+    private final int skippedCount;
 
-    Result(double[] series, List<SkippedRow> skipped) {
+    Result(double[] series, List<SkippedRow> skipped, int skippedCount) {
       this.series = series;
       this.skipped = skipped;
+      this.skippedCount = skippedCount;
     }
 
     /**
@@ -87,12 +102,22 @@ public final class SeriesReader {
     }
 
     /**
-     * The skipped rows, in file order.
+     * The first {@value SeriesReader#MAX_SKIPPED_SAMPLE} skipped rows, in file order;
+     * {@link #getSkippedCount()} counts them all.
      *
-     * @return the skipped rows.
+     * @return the skipped rows kept.
      */
     public List<SkippedRow> getSkipped() {
       return skipped;
+    }
+
+    /**
+     * The number of skipped rows, including those {@link #getSkipped()} does not keep.
+     *
+     * @return the number of skipped rows.
+     */
+    public int getSkippedCount() {
+      return skippedCount;
     }
   }
 
@@ -120,12 +145,24 @@ public final class SeriesReader {
   public static Result read(Path path, long limit) throws IOException {
     List<Double> values = new ArrayList<Double>();
     List<SkippedRow> skipped = new ArrayList<SkippedRow>();
+    int skippedCount = 0;
     try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
-      String line;
-      while ((line = reader.readLine()) != null) {
-        String token = line.trim().split("\\s+")[0];
-        double value;
-        if (token.isEmpty() || "nan".equals(token) || "NaN".equals(token)
+      // a UTF-8 byte-order mark at the start of the file is dropped
+      reader.mark(1);
+      if ('\uFEFF' != reader.read()) {
+        reader.reset();
+      }
+      StringBuilder buf = new StringBuilder(64);
+      String token;
+      while ((token = readFirstToken(reader, buf)) != null) {
+        double value = Double.NaN;
+        boolean isValue = true;
+        if (token.length() > MAX_TOKEN_LENGTH) {
+          // too long to be read as a number: skipped, with its first characters
+          token = token.substring(0, MAX_TOKEN_LENGTH);
+          isValue = false;
+        }
+        else if (token.isEmpty() || "nan".equals(token) || "NaN".equals(token)
             || "NA".equals(token)) {
           value = Double.NaN;
         }
@@ -137,9 +174,15 @@ public final class SeriesReader {
             value = Double.parseDouble(token);
           }
           catch (NumberFormatException e) {
-            skipped.add(new SkippedRow(values.size(), token));
-            continue;
+            isValue = false;
           }
+        }
+        if (!isValue) {
+          if (skipped.size() < MAX_SKIPPED_SAMPLE) {
+            skipped.add(new SkippedRow(values.size(), token));
+          }
+          skippedCount++;
+          continue;
         }
         if (Double.isInfinite(value)) {
           throw new IllegalArgumentException(infiniteValueMessage(value, values.size()));
@@ -158,6 +201,68 @@ public final class SeriesReader {
     for (int i = 0; i < series.length; i++) {
       series[i] = values.get(i);
     }
-    return new Result(series, skipped);
+    return new Result(series, skipped, skippedCount);
+  }
+
+  /**
+   * Reads one line and returns its first token, the same as {@code line.trim().split("\\s+")[0]}
+   * on the line {@link BufferedReader#readLine()} returns, without keeping the rest of the line: a
+   * line of many columns takes no more memory than its first token. A token longer than
+   * {@link #MAX_TOKEN_LENGTH} is cut after one more character, so the caller can tell.
+   *
+   * @param reader the file.
+   * @param buf a buffer for the token.
+   * @return the token, empty for a blank line, or null at the end of the file.
+   * @throws IOException if the file cannot be read.
+   */
+  private static String readFirstToken(BufferedReader reader, StringBuilder buf)
+      throws IOException {
+    int ch = reader.read();
+    if (-1 == ch) {
+      return null;
+    }
+    // leading characters up to ' ', which String.trim() drops
+    while (ch <= ' ' && !isLineEnd(ch)) {
+      ch = reader.read();
+    }
+    // the token runs to the first whitespace of the regex \s or the end of the line; length
+    // counts all of it, and trimmed counts it up to its last character above ' '
+    buf.setLength(0);
+    int length = 0;
+    int trimmed = 0;
+    while (!isLineEnd(ch) && !isSplitSpace(ch)) {
+      if (buf.length() <= MAX_TOKEN_LENGTH) {
+        buf.append((char) ch);
+      }
+      length++;
+      if (ch > ' ') {
+        trimmed = length;
+      }
+      ch = reader.read();
+    }
+    // the rest of the line, read and dropped; String.trim() also drops the token's trailing
+    // characters up to ' ' when nothing but such characters follows it
+    boolean blankRest = true;
+    while (!isLineEnd(ch)) {
+      blankRest &= ch <= ' ';
+      ch = reader.read();
+    }
+    if ('\r' == ch) {
+      reader.mark(1);
+      if ('\n' != reader.read()) {
+        reader.reset();
+      }
+    }
+    return buf.substring(0, Math.min(blankRest ? trimmed : length, buf.length()));
+  }
+
+  /** The end of a line as {@link BufferedReader#readLine()} sees it, or of the file. */
+  private static boolean isLineEnd(int ch) {
+    return -1 == ch || '\n' == ch || '\r' == ch;
+  }
+
+  /** The characters of the regex {@code \s} other than the line ends. */
+  private static boolean isSplitSpace(int ch) {
+    return ' ' == ch || '\t' == ch || '\u000B' == ch || '\f' == ch;
   }
 }

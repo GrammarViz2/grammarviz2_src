@@ -248,4 +248,11 @@ public class TestGrammarVizModelLoad {
     load(file("inf-limit.txt", "1.0\n2.0\nInfinity\n"), "2");
     assertArrayEquals(new double[] { 1, 2 }, lastSeries(), 0.0);
   }
+
+  @Test
+  public void skippedRowsBeyondTheSampleAreCounted() throws Exception {
+    load(file("many.csv", "bad\n".repeat(150) + "1.0\n2.0\n"), "");
+    assertArrayEquals(new double[] { 1, 2 }, lastSeries(), 0.0);
+    assertTrue(status.toString(), statusContains("skipped 150 rows of "));
+  }
 }

@@ -164,7 +164,7 @@ public class GrammarVizModel {
       return;
     }
 
-    int skipped = read.getSkipped().size();
+    int skipped = read.getSkippedCount();
     if (skipped > 0) {
       LOGGER.info("skipped {} non-numeric rows in {}", skipped, this.dataFileName);
       this.log("skipped " + skipped + " rows of " + this.dataFileName

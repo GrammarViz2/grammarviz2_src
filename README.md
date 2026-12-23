@@ -84,8 +84,8 @@ name for the option.
 
 `EXACT` drops a word identical to the previous one, `MINDIST` drops a word whose MINDIST to the
 previous one is zero, and `NONE` keeps every word. In `TS2SequiturGrammar`, `-n` is the number
-of SAX worker threads (default 1). In `GrammarVizAnomaly`, `--algorithm` is the long form of
-`-alg`.
+of SAX worker threads, 1 to 256 (default 1). In `GrammarVizAnomaly`, `--algorithm` is the long
+form of `-alg`.
 
 ### GrammarVizAnomaly: discord search
 
@@ -123,7 +123,9 @@ counts repeat from run to run; the positions and distances do not depend on the 
 
 With `-o <prefix>`, every search except `BRUTEFORCE` and `HOTSAX` also writes the
 nearest-neighbor distances to `<prefix>_distances.txt` and the rule density curve to
-`<prefix>_coverage.txt`.
+`<prefix>_coverage.txt`. `EXPERIMENT` runs RRAPRUNED four times and writes each pair under its
+own prefix: `<prefix>_min_grammar`, `<prefix>_min_pruned_grammar`, `<prefix>_covered_min_grammar`
+and `<prefix>_covered_min_pruned_grammar`.
 
 ### TS2SequiturGrammar: grammar to a file
 

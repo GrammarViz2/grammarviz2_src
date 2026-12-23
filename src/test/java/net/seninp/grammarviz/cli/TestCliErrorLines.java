@@ -50,6 +50,12 @@ public class TestCliErrorLines {
 
   private static Result run(Class<?> mainClass, String... args)
       throws IOException, InterruptedException {
+    return runIn(null, mainClass, args);
+  }
+
+  /** Runs the CLI with the given working directory, or this JVM's if null. */
+  private static Result runIn(Path dir, Class<?> mainClass, String... args)
+      throws IOException, InterruptedException {
     String java = System.getProperty("java.home") + File.separator + "bin" + File.separator
         + "java";
     List<String> cmd = new ArrayList<>(Arrays.asList(java, "-cp",
@@ -59,6 +65,9 @@ public class TestCliErrorLines {
     File err = File.createTempFile("cli-errors", ".err");
     try {
       ProcessBuilder pb = new ProcessBuilder(cmd).redirectError(err).redirectOutput(out);
+      if (dir != null) {
+        pb.directory(dir.toFile());
+      }
       // the JVM prints "Picked up ..." on stderr when either is set, and stderr is compared exactly
       pb.environment().remove("JAVA_TOOL_OPTIONS");
       pb.environment().remove("JDK_JAVA_OPTIONS");
@@ -523,5 +532,28 @@ public class TestCliErrorLines {
     // the output marks each point of discord k with k
     List<String> marks = new ArrayList<>(new TreeSet<>(Files.readAllLines(o)));
     assertEquals(Arrays.asList("0", "1", "2"), marks);
+  }
+
+  @Test(timeout = 120000)
+  public void experimentChecksAllEightSideFilesBeforeItStarts() throws Exception {
+    Path dir = Files.createTempDirectory("cli-experiment");
+    Path last = dir.resolve("x_covered_min_pruned_grammar_distances.txt");
+    Files.createDirectory(last);
+    Result r = run(GrammarVizAnomaly.class, "-i", DATA, "-alg", "EXPERIMENT", "-b",
+        "100 120 20 4 5 1 3 4 1", "-n", "1", "-o", dir.resolve("x").toString());
+    assertError(GrammarVizAnomaly.class,
+        "cannot write output file " + last + ": it is a directory", r);
+    assertFiles(dir, "x_covered_min_pruned_grammar_distances.txt");
+  }
+
+  /** EXPERIMENT without -o writes no side file, in the working directory either. */
+  @Test(timeout = 120000)
+  public void experimentWithoutAPrefixWritesNoSideFiles() throws Exception {
+    Path dir = Files.createTempDirectory("cli-experiment");
+    Result r = runIn(dir, GrammarVizAnomaly.class, "-i",
+        Paths.get(DATA).toAbsolutePath().toString(), "-alg", "EXPERIMENT", "-b",
+        "100 120 20 4 5 1 3 4 1", "-n", "1");
+    assertEquals(String.join("\n", r.stderr), 0, r.exitCode);
+    assertFiles(dir);
   }
 }

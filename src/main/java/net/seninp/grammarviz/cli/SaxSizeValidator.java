@@ -7,8 +7,8 @@ import com.beust.jcommander.ParameterException;
  * Checks the CLIs' {@code -w}, {@code -p} and {@code -a} while parsing, with the GUI's ranges
  * (ruling 5) and the messages of jMotif/GI's TS2Grammar: window size at least 2, PAA size at
  * least 1, alphabet size in 2..20. {@link #checkPaaFitsWindow(int, int)} checks the two sizes
- * together once both are parsed. The discord count and the span-cache budget are checked here
- * too.
+ * together once both are parsed. The discord count, the span-cache budget and the number of
+ * SAX worker threads are checked here too.
  */
 public final class SaxSizeValidator {
 
@@ -64,6 +64,20 @@ public final class SaxSizeValidator {
       if (!(value >= 0)) {
         throw new ParameterException(
             "the span cache budget must be >= 0 MiB (Infinity for no cap), got " + value);
+      }
+    }
+  }
+
+  /** The most SAX worker threads {@code TS2SequiturGrammar --num-workers} takes. */
+  static final int MAX_NUM_WORKERS = 256;
+
+  /** TS2SequiturGrammar's SAX worker threads: it took 0, negative and unbounded counts. */
+  public static final class NumWorkers implements IValueValidator<Integer> {
+    @Override
+    public void validate(String name, Integer value) throws ParameterException {
+      if (value < 1 || value > MAX_NUM_WORKERS) {
+        throw new ParameterException(
+            "the number of workers must be in 1.." + MAX_NUM_WORKERS + ", got " + value);
       }
     }
   }

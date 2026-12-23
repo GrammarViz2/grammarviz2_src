@@ -5,23 +5,24 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-Master builds as `3.1.1-SNAPSHOT` until the next release, so a local `mvn install` of
-master cannot be mistaken for the released jar.
+## [3.2.0] — 2026-12-23
+
+Compared with 3.1.0.
 
 ### Results change
-- **RRA: an uncovered gap at a series end must be as long as the window.** A gap that starts
-  at point 0 or reaches the last point is a candidate only with at least max(2, PAA, window)
-  points; an interior gap still needs max(2, PAA) (maintainer's ruling, 2026-12-15). A short
-  gap at an end, compared with longer spans resampled to its length, looked far from
-  everything and ranked first. Results change only where an end gap has at least max(2, PAA)
-  points and fewer than the window, under every numerosity reduction, `NONE` included. The
-  dropped gap is no longer reported (a run whose only reported discords were end gaps usually
-  reports none now), and a candidate whose nearest neighbour was the dropped gap is measured against
-  a farther one and can rank higher.
-  On ecg0606, Sequitur `-w 100 -p 5 -a 5 --strategy EXACT`, RRA reported the gap at 2290
-  (9 points, 0.3233294843558684) first and now reports 362 (0.056949360054474735); RRAPRUNED
-  reported 2290 and now 285. The GUI's chunking mode (sliding window off) has no window: its end
-  gaps keep the interior minimum, and its results do not change.
+- **RRA: an uncovered gap at a series end is a candidate only if it is at least as long as the
+  window.** A gap is a stretch of points that no grammar rule covers. One that starts at point 0
+  or reaches the last point is a candidate only with at least max(2, PAA, window) points; an
+  interior gap still needs max(2, PAA) (maintainer's ruling, 2026-12-15). A short gap at an end,
+  compared with longer spans resampled to its length, looked far from everything and ranked
+  first. Results change only where an end gap has at least max(2, PAA) points and fewer than the
+  window, under every numerosity reduction, `NONE` included. The dropped gap is no longer
+  reported (a run whose only reported discords were end gaps usually reports none now), and a
+  candidate whose nearest neighbour was the dropped gap is measured against a farther one and
+  can rank higher. On ecg0606, Sequitur `-w 100 -p 5 -a 5 --strategy EXACT`, RRA reported the
+  gap at 2290 (9 points, 0.3233294843558684) first and now reports 362 (0.056949360054474735);
+  RRAPRUNED reported 2290 and now 285. The GUI's chunking mode (sliding window off) has no
+  window: its end gaps keep the interior minimum, and its results do not change (#107).
 
 ### Interface changes
 - **Three public methods take the window; the five overloads without it are removed.**
@@ -29,14 +30,21 @@ master cannot be mistaken for the released jar.
   `(List, seriesLength, windowSize, paaSize)`; `RRAIntervalBuilder.fromGrammarRules(rules,
   seriesLength)` and `(rules, seriesLength, paaSize)` become `(rules, seriesLength, windowSize,
   paaSize)`, and `buildFromGrammarRules(rules, seriesLength, paaSize)` becomes `(rules,
-  seriesLength, windowSize, paaSize)`. No deprecated overload is kept: without the window it
-  cannot apply the rule, so it would keep the old results without a warning. After chunking,
-  pass window 0.
+  seriesLength, windowSize, paaSize)`. No deprecated overload is kept: one without the window
+  cannot apply the rule and would return the old results without a warning. Code that calls a
+  removed overload does not compile against 3.2.0. After chunking, pass window 0 (#107).
 
 ### Fixed
-- **RRA log lines:** "the whole timeseries is covered by rule intervals" prints only when it
-  is true; when gaps exist but none is long enough, the CLI and the GUI say so. The CLI's
-  `found N …` line now says the gaps are the ones kept as candidates.
+- **RRA log lines:** "the whole timeseries is covered by rule intervals" prints only when it is
+  true; when gaps exist but none is long enough, the CLI and the GUI say so. The CLI's `found N
+  …` line now says the gaps are the ones kept as candidates (#107).
+- **About dialog:** the RRA citation no longer lists an author who is not on the paper (#106).
+
+### Other
+- **README** brought up to date and reordered (#106, #114).
+- **Build:** maven-surefire-plugin 3.6.1 → 3.7.0 (#105).
+- **Dependencies:** unchanged, jmotif-sax 2.1.0 and jmotif-gi 2.2.0.
+- **Version:** 3.2.0. Between 3.1.0 and this release master was `3.1.1-SNAPSHOT` (#104).
 
 ## [3.1.0] — 2026-12-07
 

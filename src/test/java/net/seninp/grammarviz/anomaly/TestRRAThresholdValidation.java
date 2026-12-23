@@ -66,6 +66,15 @@ public class TestRRAThresholdValidation {
   }
 
   @Test
+  public void theThresholdReachesTheSearch() throws Exception {
+    // the ramp's deviation, about 1.44, is below 2: every span counts as zeros, no discord
+    assertEquals(0, RRAImplementation.series2RRAAnomalies(series(), 1, intervals(), 2.0,
+        new Random(7), 64).getSize());
+    assertEquals(0.0, RRAImplementation.findBestDiscordForIntervals(series(), intervals(),
+        new HashSet<Integer>(), 2.0, new Random(7)).getNNDistance(), 0.0);
+  }
+
+  @Test
   public void smallAndLargeFiniteThresholdsAreAccepted() throws Exception {
     // the ramp's deviation, about 1.4e7, is above every threshold here, and the flat spans count
     // as zeros at each: the results are those at 0.01

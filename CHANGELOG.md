@@ -14,10 +14,12 @@ master cannot be mistaken for the released jar.
   `IllegalArgumentException` when `zNormThreshold` is 0, negative, NaN or infinite, with the
   CLIs' message "normalization threshold must be finite and > 0, got …". Before, 0 and negative
   values let flat spans be divided by a zero deviation, which dropped discords or changed their
-  distances, and NaN or +Infinity found no discord. The threshold is checked after the discord
-  count and the budget and before the series: its error comes before any error about the series,
-  and with an empty interval list the call throws instead of returning no discord. The CLIs and
-  the GUI already rejected these values, so their results do not change (#109).
+  distances, and NaN or +Infinity found no discord. The threshold is checked before the series
+  (in `series2RRAAnomalies` after the discord count and the budget), so its error comes before
+  any error about the series, and a bad threshold throws even when the interval list is empty,
+  where `series2RRAAnomalies` returned no discord before and `findBestDiscordForIntervals` a
+  placeholder record (position `Integer.MIN_VALUE`, distance -Infinity). The CLIs and the GUI
+  already rejected these values, so their results do not change (#109).
 
 ### Fixed
 - **`AnomalyAlgorithm.fromValue(String)`** accepts `HOTSAX` in any case, as `-alg` does; the old

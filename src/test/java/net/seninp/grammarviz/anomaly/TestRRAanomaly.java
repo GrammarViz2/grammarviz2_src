@@ -81,7 +81,6 @@ public class TestRRAanomaly {
     }
     catch (Exception e) {
       fail("shouldn't throw an exception, exception thrown: \n" + StackTrace.toString(e));
-      e.printStackTrace();
     }
 
     for (int i = 0; i < DISCORDS_TO_TEST; i++) {

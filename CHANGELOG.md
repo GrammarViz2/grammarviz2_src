@@ -30,6 +30,21 @@ master cannot be mistaken for the released jar.
   `TestRRAMemoryLean` checks the interval builder's output against the rules, a new test checks
   that the span cache is hit and that a zero budget stores nothing, and an unreachable line in
   `TestRRAanomaly` is gone (#113).
+- **Build:** the build needs Maven 3.9 or newer, as maven-surefire-plugin 3.7.0 does; an
+  enforcer rule now stops an older Maven at the first phase, and the README says so (#113).
+- **Build:** clean, resources, jar, install, deploy and site, the plugins Maven binds by default
+  that the POM did not pin, are pinned in `<pluginManagement>` (3.5.0, 3.5.0, 3.5.1, 3.2.0,
+  3.2.0, 3.22.0). Before, each Maven used its own default versions (#115).
+- **POM metadata:** the license and SCM URLs use `https://`; the SCM connection was
+  `scm:git:git://git@…`, a `git://` URL, which GitHub stopped serving in 2022 (#113, #115).
+- **CI:** every action in `maven.yml`, `publish.yml` and `repo-hygiene.yml` is pinned by commit
+  SHA with its tag as a comment, as in `pr-check.yml`; `dependabot.yml` already covers
+  `github-actions` (#115).
+- **CI:** `publish.yml`, which deploys with `packages: write`, no longer restores the Maven
+  cache. Both `maven.yml` jobs save that cache, and `build` saves it after it has run
+  codecov-action, which is third-party code (#115).
+- **CI:** the `quality` job also runs `clean deploy` to a local directory and builds the
+  `-Psingle` jar, so CI runs the clean, install and deploy pins and the assembly (#115).
 
 ## [3.2.0] — 2026-12-23
 
